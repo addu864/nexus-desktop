@@ -99,6 +99,8 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     val profile by vm.profile.collectAsStateWithLifecycle()
     val searchFocus by vm.searchFocus.collectAsStateWithLifecycle()
     val taskViewOpen by ws.taskViewOpen.collectAsStateWithLifecycle()
+    val settingsPage by ws.settingsPage.collectAsStateWithLifecycle()
+    val notificationAccess by vm.notificationAccess.collectAsStateWithLifecycle()
     val dark = isDarkTheme(settings)
     val backdrop = remember { Backdrop() }
     backdrop.wallpaper = wallpaper
@@ -168,6 +170,15 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
             import = { ws.importSettings(it) },
             reset = { ws.resetSettings() },
             requestUsageAccess = ws::requestUsageAccess,
+            openLink = { l -> vm.openSystemSettings(l.actions, l.withPackage) },
+            appInfo = { a -> vm.openAppInfo(a) },
+            setProfileName = { n -> vm.setProfileName(n) },
+            setAvatar = { u -> vm.setAvatar(u) },
+            removeAvatar = { vm.removeAvatar() },
+            clearHistory = { vm.clearHistory() },
+            requestAllFiles = { vm.openSystemSettings(com.nexus.desktop.domain.SystemLink.AllFilesAccess.actions, true) },
+            openShortcuts = { ws.openWindow(WindowKind.Shortcuts) },
+            deviceInfo = { ws.deviceInfo() },
         )
     }
     val taskbarCallbacks = remember(vm, ws) {
@@ -260,7 +271,8 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
                         WindowKind.Notes -> NotesApp(notes, ws::saveNotes)
                         WindowKind.Shortcuts -> ShortcutsApp()
                         WindowKind.SystemInfo -> SystemInfoApp(ws::deviceInfo)
-                        WindowKind.Settings -> SettingsApp(settings, usageGranted, freeform, settingsCallbacks)
+                        WindowKind.Settings -> SettingsApp(settings, settingsPage, ws::showSettingsPage,
+                            com.nexus.desktop.ui.apps.SettingsEnv(tray, usageGranted, freeform, notificationAccess, writeSettings, profile, apps), settingsCallbacks)
                     }
                 }
             }

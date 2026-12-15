@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nexus.desktop.MainActivity
@@ -57,8 +58,12 @@ class DesktopFlowsTest {
 
     @Test fun settingsWindowShowsSections() {
         openFromStart("Settings")
-        rule.onNodeWithText("APPEARANCE").assertExists()
+        rule.onNodeWithText("Power & battery").assertExists()
+        rule.onNodeWithContentDescription("Personalization").performClick()
+        rule.onNodeWithText("Accent color").assertExists()
         rule.onNodeWithText("Ice").assertExists()
+        rule.onNodeWithContentDescription("Privacy & security").performScrollTo().performClick()
+        rule.onNodeWithText("Notification access").assertExists()
     }
 
     @Test fun quickSettingsFlyout() {

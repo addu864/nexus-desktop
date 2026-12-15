@@ -1,6 +1,7 @@
 package com.nexus.desktop.ui.apps
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,7 +40,7 @@ import com.nexus.desktop.data.DeviceInfo
 import com.nexus.desktop.ui.theme.Accent
 import kotlinx.coroutines.delay
 
-private val Dim = Color.White.copy(alpha = 0.6f)
+private val Dim: Color @Composable get() = com.nexus.desktop.ui.theme.Nx.textSecondary
 
 /** Notes: one plain-text scratchpad, saved on the device as you type. */
 @Composable
@@ -52,11 +53,11 @@ fun NotesApp(saved: String?, onSave: (String) -> Unit) {
     BasicTextField(
         value = text,
         onValueChange = { text = it },
-        textStyle = TextStyle(color = Color.White, fontSize = 14.sp, lineHeight = 20.sp),
+        textStyle = TextStyle(color = com.nexus.desktop.ui.theme.Nx.text, fontSize = 14.sp, lineHeight = 20.sp),
         cursorBrush = SolidColor(Accent),
         modifier = Modifier.fillMaxSize().padding(12.dp),
         decorationBox = { inner ->
-            if (text.isEmpty()) Text("Type a note. It's saved on this device only.", color = Color.White.copy(alpha = 0.35f), fontSize = 14.sp)
+            if (text.isEmpty()) Text("Type a note. It's saved on this device only.", color = com.nexus.desktop.ui.theme.Nx.textTertiary, fontSize = 14.sp)
             inner()
         },
     )
@@ -71,7 +72,7 @@ fun SystemInfoApp(load: () -> DeviceInfo) {
         info.rows.forEach { (k, v) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                 Text(k, color = Dim, fontSize = 13.sp, modifier = Modifier.width(130.dp))
-                Text(v, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(v, color = com.nexus.desktop.ui.theme.Nx.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -82,10 +83,10 @@ fun SystemInfoApp(load: () -> DeviceInfo) {
 /** Section header + card used by the Settings window. */
 @Composable
 fun SettingsSection(title: String, content: @Composable () -> Unit) {
-    Text(title.uppercase(), color = Color.White.copy(alpha = 0.5f), style = MaterialTheme.typography.labelSmall,
+    Text(title, color = com.nexus.desktop.ui.theme.Nx.text, style = MaterialTheme.typography.titleSmall,
         modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp))
     Column(
-        Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(12.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().background(com.nexus.desktop.ui.theme.Nx.card, RoundedCornerShape(8.dp)).border(1.dp, com.nexus.desktop.ui.theme.Nx.stroke, RoundedCornerShape(8.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
 }
@@ -94,7 +95,7 @@ fun SettingsSection(title: String, content: @Composable () -> Unit) {
 fun SettingSwitch(title: String, detail: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = if (enabled) Color.White else Dim, fontSize = 14.sp)
+            Text(title, color = if (enabled) com.nexus.desktop.ui.theme.Nx.text else Dim, fontSize = 14.sp)
             if (detail != null) Text(detail, color = Dim, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Spacer(Modifier.width(8.dp))
@@ -122,7 +123,7 @@ fun WorkspaceSettings(
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (usageGranted) "Usage access: granted" else "Usage access: not granted",
-                color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                color = com.nexus.desktop.ui.theme.Nx.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             OutlinedButton(onClick = onRequestUsageAccess) { Text(if (usageGranted) "Manage" else "Grant") }
         }
         SettingSwitch("Show recently used apps", if (usageGranted) null else "Needs Usage access", showRecentApps && usageGranted,
@@ -136,7 +137,7 @@ fun WorkspaceSettings(
             color = Dim, fontSize = 12.sp, lineHeight = 16.sp,
         )
         Text(if (freeformSupported) "Freeform windows: supported on this device" else "Freeform windows: not available. Apps open full screen.",
-            color = Color.White, fontSize = 14.sp)
+            color = com.nexus.desktop.ui.theme.Nx.text, fontSize = 14.sp)
         if (!freeformSupported) {
             Text("On some devices you can turn on Developer options → \"Enable freeform windows\" (or \"Force activities to be resizable\"), then reboot.",
                 color = Dim, fontSize = 12.sp, lineHeight = 16.sp)
@@ -155,7 +156,7 @@ fun ShortcutsApp() {
                 rows.forEach { h ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(h.keys, color = Accent, fontSize = 12.sp, modifier = Modifier.width(150.dp))
-                        Text(h.description, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(h.description, color = com.nexus.desktop.ui.theme.Nx.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     }
                 }
             }
