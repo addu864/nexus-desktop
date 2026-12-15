@@ -1,6 +1,10 @@
 package com.nexus.desktop.ui
 
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import com.nexus.desktop.ui.theme.isDarkTheme
 import com.nexus.desktop.ui.theme.nexusTween
 import com.nexus.desktop.ui.theme.flyoutExit
 import com.nexus.desktop.ui.theme.flyoutEnter
@@ -85,6 +89,19 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     val usageGranted by ws.usageGranted.collectAsStateWithLifecycle()
     val notes by ws.notes.collectAsStateWithLifecycle()
     val switcherSelection by ws.switcherSelection.collectAsStateWithLifecycle()
+    val tray by vm.tray.collectAsStateWithLifecycle()
+    val media by vm.media.collectAsStateWithLifecycle()
+    val writeSettings by vm.writeSettings.collectAsStateWithLifecycle()
+    val systemBrightness by vm.systemBrightness.collectAsStateWithLifecycle()
+    val windowBrightness by vm.windowBrightness.collectAsStateWithLifecycle()
+    val calendarOpen by vm.calendarOpen.collectAsStateWithLifecycle()
+    val dark = isDarkTheme(settings)
+    val backdrop = remember { Backdrop() }
+    backdrop.wallpaper = wallpaper
+    val activity = LocalContext.current as? android.app.Activity
+    LaunchedEffect(windowBrightness) {
+        activity?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = if (windowBrightness < 0f) -1f else windowBrightness } }
+    }
 
     val favouriteActions = remember(vm) {
         FavouriteActions(add = { vm.addFavourite(it) }, remove = { vm.removeFavourite(it) }, move = { app, d -> vm.moveFavourite(app, d) })
@@ -110,14 +127,14 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     BackHandler(enabled = true) {
         when {
             switcherOpen -> ws.closeSwitcher()
-            startOpen || quickOpen || pickerOpen -> vm.onHomePressed()
+            startOpen || quickOpen || pickerOpen || calendarOpen -> vm.onHomePressed()
             windows.focusedId != null -> ws.minimize(windows.focusedId!!)
         }
     }
 
     val atTop = settings.taskbarPosition == TaskbarPosition.Top
     var revealed by remember { mutableStateOf(false) }
-    val anyFlyout = startOpen || quickOpen || switcherOpen
+    val anyFlyout = startOpen || quickOpen || switcherOpen || calendarOpen
     val taskbarShown = !settings.taskbarAutoHide || revealed || anyFlyout
     // Auto-hide: hide again a few seconds after the last flyout closed.
     LaunchedEffect(revealed, anyFlyout, settings.taskbarAutoHide) {
@@ -133,6 +150,28 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
             requestUsageAccess = ws::requestUsageAccess,
         )
     }
+    val taskbarCallbacks = remember(vm, ws) {
+        TaskbarCallbacks(
+            start = { ws.closeSwitcher(); vm.toggleStartMenu() },
+            search = { ws.closeSwitcher(); vm.openSearch() },
+            taskView = { vm.closeStartMenu(); if (ws.switcherOpen.value) ws.closeSwitcher() else ws.openSwitcher() },
+            tray = { ws.closeSwitcher(); vm.toggleQuickSettings() },
+            clock = { ws.closeSwitcher(); vm.toggleCalendar() },
+        )
+    }
+    val quickCallbacks = remember(vm, ws) {
+        QuickSettingsCallbacks(
+            openTile = vm::openQuickSetting,
+            setVolume = { vm.setVolume(it) },
+            setBrightness = vm::setBrightness,
+            requestWriteSettings = { vm.requestWriteSettings() },
+            toggleDarkTheme = { ws.updateSettings { s -> s.copy(themeMode = if (s.themeMode == com.nexus.desktop.domain.ThemeMode.Dark) com.nexus.desktop.domain.ThemeMode.Light else com.nexus.desktop.domain.ThemeMode.Dark) } },
+            playPause = vm::mediaPlayPause,
+            next = vm::mediaNext,
+            previous = vm::mediaPrevious,
+            openNexusSettings = { vm.closeStartMenu(); ws.openWindow(WindowKind.Settings) },
+        )
+    }
     val taskbarSlot: @Composable () -> Unit = {
         AnimatedVisibility(
             visible = taskbarShown,
@@ -140,18 +179,14 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
             exit = if (settings.animations) shrinkVertically(nexusTween()) + fadeOut(nexusTween()) else ExitTransition.None,
         ) {
                 Taskbar(
-                    startMenuOpen = startOpen,
+                    open = TaskbarOpen(start = startOpen, taskView = switcherOpen, quick = quickOpen, calendar = calendarOpen),
+                    callbacks = taskbarCallbacks,
                     apps = taskbarApps,
                     windows = windows.windows.sortedBy { it.id },
                     focusedWindow = windows.focusedId,
                     windowActions = taskbarWindowActions,
-                    battery = battery,
+                    tray = tray,
                     actions = actions,
-                    onStartClick = { ws.closeSwitcher(); vm.toggleStartMenu() },
-                    switcherOpen = switcherOpen,
-                    onSwitcherClick = { vm.closeStartMenu(); if (switcherOpen) ws.closeSwitcher() else ws.openSwitcher() },
-                    quickSettingsOpen = quickOpen,
-                    onQuickSettingsClick = { ws.closeSwitcher(); vm.toggleQuickSettings() },
                     atTop = atTop,
                 )
             }
@@ -171,7 +206,8 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     val flyoutPad = if (atTop) Modifier.statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = TaskbarHeight + 8.dp)
         else Modifier.navigationBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = TaskbarHeight + 8.dp)
 
-    Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
+    Box(Modifier.fillMaxSize().onSizeChanged { backdrop.rootSize = it }) {
         WallpaperLayer(wallpaper)
         Column(Modifier.fillMaxSize()) {
             if (atTop) taskbarSlot()
@@ -211,12 +247,12 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
             if (!atTop) taskbarSlot()
         }
 
-        if (startOpen || quickOpen || switcherOpen) {
+        if (startOpen || quickOpen || switcherOpen || calendarOpen) {
             // Tap outside a flyout to close it (taskbar area excluded).
             Box(
                 Modifier.fillMaxSize()
                     .then(if (atTop) Modifier.statusBarsPadding().padding(top = TaskbarHeight) else Modifier.navigationBarsPadding().padding(bottom = TaskbarHeight))
-                    .background(Color.Black.copy(alpha = if (switcherOpen) 0.35f else 0.15f))
+                    .background(Color.Black.copy(alpha = if (switcherOpen) 0.35f else 0.0f))
                     .pointerInput(Unit) { detectTapGestures { vm.closeStartMenu(); ws.closeSwitcher() } }
             )
         }
@@ -245,10 +281,20 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
         ) {
             QuickSettingsPanel(
                 tiles = vm.quickSettingTiles,
-                battery = battery,
-                onTile = vm::openQuickSetting,
+                tray = tray,
+                dark = dark,
+                brightness = if (writeSettings || windowBrightness < 0f) systemBrightness else windowBrightness,
+                systemBrightness = writeSettings,
+                media = media,
+                cb = quickCallbacks,
             )
         }
+        AnimatedVisibility(
+            visible = calendarOpen,
+            enter = flyoutEnter(atTop),
+            exit = flyoutExit(atTop),
+            modifier = Modifier.align(if (atTop) Alignment.TopEnd else Alignment.BottomEnd).then(flyoutPad),
+        ) { CalendarFlyout() }
         AnimatedVisibility(
             visible = switcherOpen,
             enter = if (settings.animations) fadeIn(nexusTween()) + scaleIn(nexusTween(), initialScale = 0.96f) else EnterTransition.None,
@@ -267,4 +313,5 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
             )
         }
     }
+}
 }

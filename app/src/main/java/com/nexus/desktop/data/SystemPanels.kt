@@ -25,6 +25,8 @@ class SystemPanels(private val context: Context) {
             QuickSetting.Internet -> listOf(Settings.Panel.ACTION_INTERNET_CONNECTIVITY, Settings.ACTION_WIRELESS_SETTINGS)
             QuickSetting.Wifi -> listOf(Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS)
             QuickSetting.Bluetooth -> listOf(Settings.ACTION_BLUETOOTH_SETTINGS)
+            QuickSetting.Airplane -> listOf(Settings.ACTION_AIRPLANE_MODE_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS)
+            QuickSetting.BatterySaver -> listOf(Settings.ACTION_BATTERY_SAVER_SETTINGS, Intent.ACTION_POWER_USAGE_SUMMARY)
             QuickSetting.Volume -> listOf(Settings.Panel.ACTION_VOLUME, Settings.ACTION_SOUND_SETTINGS)
             QuickSetting.Display -> listOf(Settings.ACTION_DISPLAY_SETTINGS)
             QuickSetting.Battery -> listOf(Intent.ACTION_POWER_USAGE_SUMMARY, Settings.ACTION_BATTERY_SAVER_SETTINGS)
@@ -33,9 +35,19 @@ class SystemPanels(private val context: Context) {
             QuickSetting.AllSettings -> listOf(Settings.ACTION_SETTINGS)
             QuickSetting.Wallpaper -> return false
         }
-        for (action in candidates) {
+        return openFirst(candidates)
+    }
+
+    /**
+     * Opens the first system settings screen that exists. [withPackage] adds this app's
+     * "package:" URI (for per-app pages such as special access or App info).
+     */
+    fun openFirst(actions: List<String>, withPackage: Boolean = false): Boolean {
+        for (action in actions) {
             try {
-                context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                val i = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (withPackage) i.data = android.net.Uri.parse("package:" + context.packageName)
+                context.startActivity(i)
                 return true
             } catch (e: ActivityNotFoundException) {
                 Log.i(TAG, "No handler for $action")

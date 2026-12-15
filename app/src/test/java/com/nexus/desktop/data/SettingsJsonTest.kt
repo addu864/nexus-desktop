@@ -13,7 +13,8 @@ import org.junit.Test
 class SettingsJsonTest {
     @Test fun roundTrip() {
         val s = NexusSettings(accent = AccentColor.Sage, transparency = 0.5f, taskbarPosition = TaskbarPosition.Top,
-            clockFormat = ClockFormat.H24, showSeconds = true, gridDensity = GridDensity.Spacious, animations = false, wallpaperBlur = 12f)
+            clockFormat = ClockFormat.H24, showSeconds = true, gridDensity = GridDensity.Spacious, animations = false, wallpaperBlur = 12f,
+            themeMode = com.nexus.desktop.domain.ThemeMode.Dark, taskbarAlignment = com.nexus.desktop.domain.TaskbarAlignment.Left)
         assertEquals(s, SettingsJson.decode(SettingsJson.encode(s)))
     }
     @Test fun tolerantImport() {

@@ -49,7 +49,7 @@ class DesktopFlowsTest {
 
     @Test fun switcherListsNexusWindows() {
         openFromStart("System info")
-        rule.onNodeWithContentDescription("Switch windows").performClick()
+        rule.onNodeWithContentDescription("Task View").performClick()
         rule.onNodeWithText("Nexus window").assertExists()
     }
 
@@ -60,7 +60,7 @@ class DesktopFlowsTest {
     }
 
     @Test fun quickSettingsFlyout() {
-        rule.onNodeWithContentDescription("Quick settings").performClick()
+        rule.onNodeWithContentDescription("Quick settings", substring = true).performClick()
         rule.onNodeWithText("Quick settings").assertExists()
         rule.onNodeWithText("All settings").assertExists()
     }

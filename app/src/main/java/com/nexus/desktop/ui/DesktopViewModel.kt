@@ -14,6 +14,12 @@ import com.nexus.desktop.domain.Favourites
 import com.nexus.desktop.domain.QuickSetting
 import com.nexus.desktop.domain.WallpaperChoice
 import com.nexus.desktop.data.batteryFlow
+import android.provider.Settings
+import com.nexus.desktop.data.MediaInfo
+import com.nexus.desktop.domain.TrayState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +30,7 @@ import kotlinx.coroutines.launch
 
 data class DesktopItem(val shortcut: Shortcut, val app: AppEntry)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DesktopViewModel(application: Application) : AndroidViewModel(application) {
     private val nexus = application as NexusApp
     private val desktop = nexus.desktopRepository
@@ -68,6 +75,59 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
     val battery: StateFlow<BatteryState?> =
         batteryFlow(application).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    private val monitor = nexus.systemMonitor
+
+    /** Real tray state; listeners are registered only while the UI collects (WhileSubscribed). */
+    val tray: StateFlow<TrayState> = monitor.tray().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrayState())
+
+    private val _notificationAccess = MutableStateFlow(monitor.notificationAccessGranted())
+    val notificationAccess: StateFlow<Boolean> = _notificationAccess.asStateFlow()
+    private val _writeSettings = MutableStateFlow(monitor.canWriteSystemSettings())
+    /** "Modify system settings" granted: the brightness slider controls system brightness. */
+    val writeSettings: StateFlow<Boolean> = _writeSettings.asStateFlow()
+
+    /** Re-reads special-access grants (called on resume, after the user returns from Settings). */
+    fun refreshAccess() {
+        _notificationAccess.value = monitor.notificationAccessGranted()
+        _writeSettings.value = monitor.canWriteSystemSettings()
+    }
+
+    val media: StateFlow<MediaInfo?> = _notificationAccess
+        .flatMapLatest { if (it) monitor.media() else flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val systemBrightness: StateFlow<Float> = monitor.brightness().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0.5f)
+
+    private val _windowBrightness = MutableStateFlow(-1f)
+    /** Brightness override for the Nexus window only (-1 = follow system). */
+    val windowBrightness: StateFlow<Float> = _windowBrightness.asStateFlow()
+
+    fun setVolume(fraction: Float) = monitor.setVolumeFraction(fraction)
+
+    fun setBrightness(fraction: Float) {
+        if (_writeSettings.value && monitor.setSystemBrightness(fraction)) _windowBrightness.value = -1f
+        else _windowBrightness.value = fraction.coerceIn(0.05f, 1f)
+    }
+
+    fun mediaPlayPause() = monitor.mediaPlayPause()
+    fun mediaNext() = monitor.mediaNext()
+    fun mediaPrevious() = monitor.mediaPrevious()
+
+    /** Opens a system settings page; false if none of [actions] exists on this device. */
+    fun openSystemSettings(actions: List<String>, withPackage: Boolean = false): Boolean {
+        closeStartMenu()
+        val ok = systemPanels.openFirst(actions, withPackage)
+        if (!ok) toast("That settings page isn't available on this device")
+        return ok
+    }
+
+    fun requestWriteSettings() = openSystemSettings(listOf(Settings.ACTION_MANAGE_WRITE_SETTINGS), withPackage = true)
+    fun requestNotificationAccess() = openSystemSettings(listOf(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+
+    private val _calendarOpen = MutableStateFlow(false)
+    val calendarOpen: StateFlow<Boolean> = _calendarOpen.asStateFlow()
+    fun toggleCalendar() { val v = !_calendarOpen.value; closeStartMenu(); _calendarOpen.value = v }
+
     private val _startMenuOpen = MutableStateFlow(false)
     val startMenuOpen: StateFlow<Boolean> = _startMenuOpen.asStateFlow()
 
@@ -86,10 +146,16 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
     private val _quickSettingsOpen = MutableStateFlow(false)
     val quickSettingsOpen: StateFlow<Boolean> = _quickSettingsOpen.asStateFlow()
 
-    fun toggleStartMenu() { _quickSettingsOpen.value = false; _startMenuOpen.value = !_startMenuOpen.value }
-    fun toggleQuickSettings() { _startMenuOpen.value = false; _quickSettingsOpen.value = !_quickSettingsOpen.value }
-    /** Closes the start menu and quick-settings flyouts. */
-    fun closeStartMenu() { _startMenuOpen.value = false; _quickSettingsOpen.value = false }
+    private val _searchFocus = MutableStateFlow(0)
+    /** Incremented when Start should open with the search box focused. */
+    val searchFocus: StateFlow<Int> = _searchFocus.asStateFlow()
+
+    fun toggleStartMenu() { _quickSettingsOpen.value = false; _calendarOpen.value = false; _startMenuOpen.value = !_startMenuOpen.value }
+    /** Taskbar Search: opens Start with its search box focused. */
+    fun openSearch() { _quickSettingsOpen.value = false; _calendarOpen.value = false; _startMenuOpen.value = true; _searchFocus.value++ }
+    fun toggleQuickSettings() { _startMenuOpen.value = false; _calendarOpen.value = false; _quickSettingsOpen.value = !_quickSettingsOpen.value }
+    /** Closes the start menu, quick-settings and calendar flyouts. */
+    fun closeStartMenu() { _startMenuOpen.value = false; _quickSettingsOpen.value = false; _calendarOpen.value = false }
     fun openWallpaperPicker() { closeStartMenu(); _wallpaperPickerOpen.value = true }
 
     fun openQuickSetting(tile: QuickSetting) {
@@ -100,6 +166,7 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
     fun closeWallpaperPicker() { _wallpaperPickerOpen.value = false }
 
     fun onHomePressed() {
+        _calendarOpen.value = false
         _startMenuOpen.value = false
         _quickSettingsOpen.value = false
         _wallpaperPickerOpen.value = false

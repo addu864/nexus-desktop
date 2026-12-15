@@ -9,6 +9,8 @@ enum class QuickSetting(val title: String, val subtitle: String) {
     Internet("Internet", "Wi-Fi & mobile data"),
     Wifi("Wi-Fi", "Networks"),
     Bluetooth("Bluetooth", "Devices"),
+    Airplane("Airplane mode", "Radios"),
+    BatterySaver("Battery saver", "Power"),
     Volume("Volume", "Media, ring, alarm"),
     Display("Display", "Brightness & theme"),
     Battery("Battery", "Usage & saver"),

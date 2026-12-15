@@ -132,6 +132,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         workspace.refreshSystemState()
+        viewModel.refreshAccess()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
