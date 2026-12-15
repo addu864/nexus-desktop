@@ -1,7 +1,7 @@
 package com.nexus.desktop.domain
 
 /** Keys Nexus cares about, independent of Android key codes. */
-enum class NKey { Tab, Escape, Enter, Delete, Backspace, F1, F2, F4, A, C, D, E, I, V, W, X, Up, Down, Slash, Search, Meta, Other }
+enum class NKey { Tab, Escape, Enter, Delete, Backspace, F1, F2, F4, A, C, D, E, I, S, V, W, X, Up, Down, Left, Right, Slash, Search, Meta, Other }
 
 data class KeyChord(
     val key: NKey,
@@ -13,7 +13,7 @@ data class KeyChord(
 
 enum class ShortcutAction {
     ToggleStart, QuickSettings, SwitchNext, SwitchPrevious, CloseWindow, MaximizeWindow, MinimizeWindow,
-    ShowDesktop, OpenFiles, OpenSettings, ShowShortcuts, Escape,
+    ShowDesktop, OpenFiles, OpenSettings, ShowShortcuts, Escape, SnapLeft, SnapRight, OpenSearch, TaskView,
     // File manager (only when the Files window has focus)
     FilesCopy, FilesCut, FilesPaste, FilesSelectAll, FilesRename, FilesDelete, FilesUp, FilesOpen,
 }
@@ -37,6 +37,10 @@ object Shortcuts {
             c.key == NKey.W && c.ctrl && !c.alt -> return ShortcutAction.CloseWindow
             c.key == NKey.Up && c.meta -> return ShortcutAction.MaximizeWindow
             c.key == NKey.Down && c.meta -> return ShortcutAction.MinimizeWindow
+            c.key == NKey.Left && c.meta -> return ShortcutAction.SnapLeft
+            c.key == NKey.Right && c.meta -> return ShortcutAction.SnapRight
+            c.key == NKey.S && c.meta -> return ShortcutAction.OpenSearch
+            c.key == NKey.Tab && c.meta -> return ShortcutAction.TaskView
             c.key == NKey.D && c.meta -> return ShortcutAction.ShowDesktop
             c.key == NKey.E && c.meta -> return ShortcutAction.OpenFiles
             c.key == NKey.I && c.meta -> return ShortcutAction.OpenSettings
@@ -64,9 +68,10 @@ object Shortcuts {
         "Desktop" to listOf(
             ShortcutHelp("Meta (tap) · Search · Ctrl+Esc", "Open or close Start"),
             ShortcutHelp("↑ ↓ then Enter", "Move through Start results and open"),
+            ShortcutHelp("Meta+S", "Search (Start with the search box focused)"),
             ShortcutHelp("Meta+A", "Quick settings"),
             ShortcutHelp("Meta+D", "Show desktop (minimize all windows)"),
-            ShortcutHelp("Meta+E", "Open Files"),
+            ShortcutHelp("Meta+E", "Open File Explorer"),
             ShortcutHelp("Meta+I", "Open Settings"),
             ShortcutHelp("F1 · Ctrl+/", "This list"),
             ShortcutHelp("Esc", "Close menus and the switcher"),
@@ -76,6 +81,10 @@ object Shortcuts {
             ShortcutHelp("Alt+F4 · Ctrl+W", "Close the focused Nexus window"),
             ShortcutHelp("Meta+↑", "Maximize or restore"),
             ShortcutHelp("Meta+↓", "Minimize"),
+            ShortcutHelp("Meta+← · Meta+→", "Snap to the left or right half"),
+            ShortcutHelp("Meta+Tab", "Task View"),
+            ShortcutHelp("Hover or long-press Maximize", "Snap layouts"),
+            ShortcutHelp("Drag a title bar to an edge", "Snap (top edge maximizes)"),
         ),
         "Files" to listOf(
             ShortcutHelp("Ctrl+C · Ctrl+X · Ctrl+V", "Copy, cut, paste"),

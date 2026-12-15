@@ -1,5 +1,8 @@
 package com.nexus.desktop.ui
 
+import androidx.compose.ui.draw.shadow
+import com.nexus.desktop.ui.theme.Nx
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,39 +38,38 @@ import com.nexus.desktop.ui.theme.PanelColor
 @Composable
 fun Switcher(targets: List<SwitchTarget>, selected: Int, onSelect: (SwitchTarget) -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier.widthIn(max = 720.dp).clip(RoundedCornerShape(18.dp)).background(PanelColor)
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp)).padding(16.dp),
+        modifier.widthIn(max = 900.dp).shadow(24.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(PanelColor.copy(alpha = 1f))
+            .border(1.dp, Nx.stroke, RoundedCornerShape(10.dp)).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (targets.isEmpty()) {
-            Text("No open windows. Open Files, Notes, System info or Settings from Start.", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+            Text("No open windows. Open File Explorer, Notes, System info or Settings from Start.", color = Nx.textSecondary, fontSize = 13.sp)
             return@Column
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             itemsIndexed(targets) { i, t ->
                 val sel = i == selected
                 Column(
-                    Modifier.size(width = 112.dp, height = 104.dp).clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = if (sel) 0.14f else 0.05f))
-                        .border(1.dp, if (sel) Accent.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(12.dp))
+                    Modifier.size(width = 168.dp, height = 128.dp).clip(RoundedCornerShape(8.dp))
+                        .background(if (sel) Nx.subtle else Nx.card)
+                        .border(if (sel) 2.dp else 1.dp, if (sel) Nx.accent else Nx.stroke, RoundedCornerShape(8.dp))
                         .clickable { onSelect(t) }.padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     when (t) {
                         is SwitchTarget.Window -> {
-                            Box(Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).border(1.dp, Accent, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                                Text(t.title.take(1), color = Accent)
-                            }
+                            val kind = remember(t.title) { com.nexus.desktop.domain.WindowKind.entries.firstOrNull { it.title == t.title } }
+                            FIcon(if (kind != null) windowIcon(kind) else com.nexus.desktop.ui.theme.FluentIcons.Window, null, size = 36.dp, tint = Nx.accent)
                             Spacer(Modifier.height(6.dp))
-                            Text(t.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Nexus window", color = Color.White.copy(alpha = 0.5f), fontSize = 10.sp)
+                            Text(t.title, color = Nx.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Nexus window", color = Nx.textSecondary, fontSize = 10.sp)
                         }
                         is SwitchTarget.App -> {
                             Image(t.item.app.icon, contentDescription = null, modifier = Modifier.size(36.dp))
                             Spacer(Modifier.height(6.dp))
-                            Text(t.item.app.label, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(t.item.activity?.source?.label.orEmpty(), color = Color.White.copy(alpha = 0.5f), fontSize = 9.sp,
+                            Text(t.item.app.label, color = Nx.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(t.item.activity?.source?.label.orEmpty(), color = Nx.textSecondary, fontSize = 9.sp,
                                 maxLines = 2, lineHeight = 10.sp, textAlign = TextAlign.Center)
                         }
                     }

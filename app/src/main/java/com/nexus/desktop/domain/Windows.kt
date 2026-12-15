@@ -24,6 +24,9 @@ data class NexusWindow(
     val state: WindowState = WindowState.Normal,
     /** When minimized from maximized, restore to maximized. */
     val restoreMaximized: Boolean = false,
+    /** Size before the window was snapped; dragging a snapped window restores it. Not persisted. */
+    val restoreFrame: WindowFrame? = null,
+    val snap: SnapZone? = null,
 ) {
     val title: String get() = kind.title
 }
@@ -96,23 +99,59 @@ object WindowRules {
     fun taskbarClick(s: WindowsState, id: Int): WindowsState =
         if (s.focusedId == id) minimize(s, id) else focus(s, id)
 
-    fun move(s: WindowsState, id: Int, dx: Float, dy: Float, area: Area): WindowsState = update(s, id) { win ->
-        if (win.state != WindowState.Normal) win
-        else win.copy(frame = clampPosition(win.frame.copy(x = win.frame.x + dx, y = win.frame.y + dy), area))
+    /**
+     * Moves a window. Dragging a snapped window un-snaps it to its earlier size, keeping the point
+     * under the pointer ([grabX], dp from the window's left edge) roughly under the pointer.
+     */
+    fun move(s: WindowsState, id: Int, dx: Float, dy: Float, area: Area, grabX: Float? = null): WindowsState = update(s, id) { win ->
+        when {
+            win.state == WindowState.Maximized -> win
+            win.state != WindowState.Normal -> win
+            win.restoreFrame != null -> {
+                val r = win.restoreFrame
+                val ratio = if (grabX != null && win.frame.w > 0f) (grabX / win.frame.w).coerceIn(0f, 1f) else 0.5f
+                val px = win.frame.x + (grabX ?: win.frame.w / 2)
+                win.copy(frame = clampPosition(WindowFrame(px - r.w * ratio + dx, win.frame.y + dy, r.w, r.h), area), restoreFrame = null, snap = null)
+            }
+            else -> win.copy(frame = clampPosition(win.frame.copy(x = win.frame.x + dx, y = win.frame.y + dy), area))
+        }
     }
 
-    fun resize(s: WindowsState, id: Int, dw: Float, dh: Float, area: Area): WindowsState = update(s, id) { win ->
+    fun resize(s: WindowsState, id: Int, dw: Float, dh: Float, area: Area): WindowsState = resizeEdges(s, id, 0f, 0f, dw, dh, area)
+
+    /** Resize from any edge: deltas for the left, top, right and bottom edges (dp). */
+    fun resizeEdges(s: WindowsState, id: Int, dl: Float, dt: Float, dr: Float, db: Float, area: Area): WindowsState = update(s, id) { win ->
         if (win.state != WindowState.Normal) win
         else {
             val f = win.frame
-            val maxW = (area.w - f.x).coerceAtLeast(MIN_W)
-            val maxH = (area.h - f.y).coerceAtLeast(MIN_H)
-            win.copy(frame = f.copy(w = (f.w + dw).coerceIn(MIN_W, maxW), h = (f.h + dh).coerceIn(MIN_H, maxH)))
+            var left = (f.x + dl).coerceAtLeast(0f)
+            var top = (f.y + dt).coerceAtLeast(0f)
+            var right = (f.x + f.w + dr).coerceAtMost(area.w.coerceAtLeast(f.x + MIN_W))
+            var bottom = (f.y + f.h + db).coerceAtMost(area.h.coerceAtLeast(f.y + MIN_H))
+            if (right - left < MIN_W) { if (dl != 0f) left = right - MIN_W else right = left + MIN_W }
+            if (bottom - top < MIN_H) { if (dt != 0f) top = bottom - MIN_H else bottom = top + MIN_H }
+            win.copy(frame = WindowFrame(left, top, right - left, bottom - top), restoreFrame = null, snap = null)
         }
+    }
+
+    /** Snap layouts and drag-to-edge. [SnapZone.Maximize] maximizes. */
+    fun snap(s: WindowsState, id: Int, zone: SnapZone, area: Area, gap: Float = 0f): WindowsState {
+        val f = focus(s, id)
+        return f.copy(windows = f.windows.map { win ->
+            if (win.id != id) win
+            else if (zone == SnapZone.Maximize) win.copy(state = WindowState.Maximized)
+            else win.copy(
+                state = WindowState.Normal,
+                frame = SnapLayouts.frame(zone, area, gap),
+                restoreFrame = win.restoreFrame ?: win.frame,
+                snap = zone,
+            )
+        })
     }
 
     /** After a rotation or resize of the desktop, shrink and pull windows back on screen. */
     fun fit(s: WindowsState, area: Area): WindowsState = s.copy(windows = s.windows.map { win ->
+        if (win.snap != null) return@map win.copy(frame = SnapLayouts.frame(win.snap, area))
         val f = win.frame
         val w = f.w.coerceAtMost(area.w).coerceAtLeast(MIN_W.coerceAtMost(area.w))
         val h = f.h.coerceAtMost(area.h).coerceAtLeast(MIN_H.coerceAtMost(area.h))

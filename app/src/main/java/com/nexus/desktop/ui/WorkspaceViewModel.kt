@@ -111,13 +111,24 @@ class WorkspaceViewModel(application: Application, private val savedState: Saved
     fun showSettingsPage(page: com.nexus.desktop.domain.SettingsPage) { _settingsPage.value = page }
     fun openSettings(page: com.nexus.desktop.domain.SettingsPage) { _settingsPage.value = page; openWindow(WindowKind.Settings) }
 
-    fun openWindow(kind: WindowKind) { _switcherOpen.value = false; _windows.value = WindowRules.open(_windows.value, kind, area) }
+    fun openWindow(kind: WindowKind) { _switcherOpen.value = false; _taskViewOpen.value = false; _windows.value = WindowRules.open(_windows.value, kind, area) }
     fun focus(id: Int) { _windows.value = WindowRules.focus(_windows.value, id) }
     fun close(id: Int) { _windows.value = WindowRules.close(_windows.value, id) }
     fun minimize(id: Int) { _windows.value = WindowRules.minimize(_windows.value, id) }
     fun toggleMaximize(id: Int) { _windows.value = WindowRules.toggleMaximize(_windows.value, id) }
-    fun move(id: Int, dx: Float, dy: Float) { _windows.value = WindowRules.move(_windows.value, id, dx, dy, area) }
+    fun move(id: Int, dx: Float, dy: Float, grabX: Float? = null) { _windows.value = WindowRules.move(_windows.value, id, dx, dy, area, grabX) }
     fun resize(id: Int, dw: Float, dh: Float) { _windows.value = WindowRules.resize(_windows.value, id, dw, dh, area) }
+    fun resizeEdges(id: Int, dl: Float, dt: Float, dr: Float, db: Float) { _windows.value = WindowRules.resizeEdges(_windows.value, id, dl, dt, dr, db, area) }
+    fun snap(id: Int, zone: com.nexus.desktop.domain.SnapZone) { _windows.value = WindowRules.snap(_windows.value, id, zone, area) }
+    /** Keyboard (Meta+arrows): snap the focused window. */
+    fun snapFocused(zone: com.nexus.desktop.domain.SnapZone) { _windows.value.focusedId?.let { snap(it, zone) } }
+
+    // --- Task View ---
+    private val _taskViewOpen = MutableStateFlow(false)
+    val taskViewOpen: StateFlow<Boolean> = _taskViewOpen.asStateFlow()
+    fun toggleTaskView() { _switcherOpen.value = false; _taskViewOpen.value = !_taskViewOpen.value }
+    fun closeTaskView() { _taskViewOpen.value = false }
+    fun taskViewSelect(id: Int) { _taskViewOpen.value = false; focus(id) }
     fun taskbarWindowClick(id: Int) { _windows.value = WindowRules.taskbarClick(_windows.value, id) }
 
     // --- switcher ---

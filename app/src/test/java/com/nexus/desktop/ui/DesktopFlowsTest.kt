@@ -50,7 +50,9 @@ class DesktopFlowsTest {
     @Test fun switcherListsNexusWindows() {
         openFromStart("System info")
         rule.onNodeWithContentDescription("Task View").performClick()
-        rule.onNodeWithText("Nexus window").assertExists()
+        rule.onNodeWithContentDescription("Close System info").assertExists()
+        rule.onNodeWithContentDescription("Switch to System info").performClick()
+        rule.onAllNodes(hasContentDescription("System info window", substring = true)).assertCountEquals(2)
     }
 
     @Test fun settingsWindowShowsSections() {

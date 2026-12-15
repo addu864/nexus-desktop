@@ -86,11 +86,16 @@ class MainActivity : ComponentActivity() {
             ShortcutAction.MaximizeWindow -> workspace.maximizeFocused()
             ShortcutAction.MinimizeWindow -> workspace.minimizeFocused()
             ShortcutAction.ShowDesktop -> workspace.showDesktop()
+            ShortcutAction.SnapLeft -> workspace.snapFocused(com.nexus.desktop.domain.SnapZone.LeftHalf)
+            ShortcutAction.SnapRight -> workspace.snapFocused(com.nexus.desktop.domain.SnapZone.RightHalf)
+            ShortcutAction.OpenSearch -> { workspace.closeSwitcher(); viewModel.openSearch() }
+            ShortcutAction.TaskView -> { viewModel.closeStartMenu(); workspace.toggleTaskView() }
             ShortcutAction.OpenFiles -> { viewModel.closeStartMenu(); workspace.openWindow(WindowKind.Files) }
             ShortcutAction.OpenSettings -> { viewModel.closeStartMenu(); workspace.openWindow(WindowKind.Settings) }
             ShortcutAction.ShowShortcuts -> { viewModel.closeStartMenu(); workspace.openWindow(WindowKind.Shortcuts) }
             ShortcutAction.Escape -> {
-                if (menuOpen || viewModel.wallpaperPickerOpen.value) { workspace.closeSwitcher(); viewModel.onHomePressed() }
+                if (workspace.taskViewOpen.value) workspace.closeTaskView()
+                else if (menuOpen || viewModel.wallpaperPickerOpen.value || viewModel.calendarOpen.value) { workspace.closeSwitcher(); viewModel.onHomePressed() }
                 else return super.dispatchKeyEvent(event)
             }
             ShortcutAction.FilesCopy -> files.copySelection()
@@ -119,6 +124,9 @@ class MainActivity : ComponentActivity() {
         KeyEvent.KEYCODE_D -> NKey.D
         KeyEvent.KEYCODE_E -> NKey.E
         KeyEvent.KEYCODE_I -> NKey.I
+        KeyEvent.KEYCODE_S -> NKey.S
+        KeyEvent.KEYCODE_DPAD_LEFT -> NKey.Left
+        KeyEvent.KEYCODE_DPAD_RIGHT -> NKey.Right
         KeyEvent.KEYCODE_V -> NKey.V
         KeyEvent.KEYCODE_W -> NKey.W
         KeyEvent.KEYCODE_X -> NKey.X

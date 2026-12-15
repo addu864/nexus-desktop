@@ -98,6 +98,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     val recent by vm.recent.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
     val searchFocus by vm.searchFocus.collectAsStateWithLifecycle()
+    val taskViewOpen by ws.taskViewOpen.collectAsStateWithLifecycle()
     val dark = isDarkTheme(settings)
     val backdrop = remember { Backdrop() }
     backdrop.wallpaper = wallpaper
@@ -121,7 +122,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
         )
     }
     val windowCallbacks = remember(ws) {
-        WindowCallbacks(ws::focus, ws::close, ws::minimize, ws::toggleMaximize, ws::move, ws::resize)
+        WindowCallbacks(ws::focus, ws::close, ws::minimize, ws::toggleMaximize, ws::move, ws::resizeEdges, ws::snap)
     }
     val taskbarWindowActions = remember(ws) { TaskbarWindowActions(ws::taskbarWindowClick, ws::minimize, ws::toggleMaximize, ws::close) }
     val openNexusApp: (WindowKind) -> Unit = { vm.closeStartMenu(); ws.openWindow(it); vm.recordNexusApp(it) }
@@ -145,6 +146,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     BackHandler(enabled = true) {
         when {
             switcherOpen -> ws.closeSwitcher()
+            taskViewOpen -> ws.closeTaskView()
             startOpen || quickOpen || pickerOpen || calendarOpen -> vm.onHomePressed()
             windows.focusedId != null -> ws.minimize(windows.focusedId!!)
         }
@@ -152,7 +154,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
 
     val atTop = settings.taskbarPosition == TaskbarPosition.Top
     var revealed by remember { mutableStateOf(false) }
-    val anyFlyout = startOpen || quickOpen || switcherOpen || calendarOpen
+    val anyFlyout = startOpen || quickOpen || switcherOpen || calendarOpen || taskViewOpen
     val taskbarShown = !settings.taskbarAutoHide || revealed || anyFlyout
     // Auto-hide: hide again a few seconds after the last flyout closed.
     LaunchedEffect(revealed, anyFlyout, settings.taskbarAutoHide) {
@@ -170,9 +172,9 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     }
     val taskbarCallbacks = remember(vm, ws) {
         TaskbarCallbacks(
-            start = { ws.closeSwitcher(); vm.toggleStartMenu() },
-            search = { ws.closeSwitcher(); vm.openSearch() },
-            taskView = { vm.closeStartMenu(); if (ws.switcherOpen.value) ws.closeSwitcher() else ws.openSwitcher() },
+            start = { ws.closeSwitcher(); ws.closeTaskView(); vm.toggleStartMenu() },
+            search = { ws.closeSwitcher(); ws.closeTaskView(); vm.openSearch() },
+            taskView = { vm.closeStartMenu(); ws.toggleTaskView() },
             tray = { ws.closeSwitcher(); vm.toggleQuickSettings() },
             clock = { ws.closeSwitcher(); vm.toggleCalendar() },
         )
@@ -197,7 +199,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
             exit = if (settings.animations) shrinkVertically(nexusTween()) + fadeOut(nexusTween()) else ExitTransition.None,
         ) {
                 Taskbar(
-                    open = TaskbarOpen(start = startOpen, taskView = switcherOpen, quick = quickOpen, calendar = calendarOpen),
+                    open = TaskbarOpen(start = startOpen, search = false, taskView = taskViewOpen, quick = quickOpen, calendar = calendarOpen),
                     callbacks = taskbarCallbacks,
                     apps = taskbarApps,
                     windows = windows.windows.sortedBy { it.id },
@@ -318,6 +320,22 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
             exit = flyoutExit(atTop),
             modifier = Modifier.align(if (atTop) Alignment.TopEnd else Alignment.BottomEnd).then(flyoutPad),
         ) { CalendarFlyout() }
+        AnimatedVisibility(
+            visible = taskViewOpen,
+            enter = if (settings.animations) fadeIn(nexusTween()) + scaleIn(nexusTween(), initialScale = 1.04f) else EnterTransition.None,
+            exit = if (settings.animations) fadeOut(nexusTween(150)) + scaleOut(nexusTween(150), targetScale = 1.04f) else ExitTransition.None,
+            modifier = Modifier.fillMaxSize().then(if (atTop) Modifier.statusBarsPadding().padding(top = TaskbarHeight) else Modifier.navigationBarsPadding().padding(bottom = TaskbarHeight)),
+        ) {
+            TaskView(
+                windows = windows.mru,
+                apps = taskbarApps.filter { it.activity != null },
+                onSelect = ws::taskViewSelect,
+                onClose = ws::close,
+                onApp = { ws.closeTaskView(); vm.launch(it.app) },
+                onShowDesktop = { ws.closeTaskView(); ws.showDesktop() },
+                onDismiss = ws::closeTaskView,
+            )
+        }
         AnimatedVisibility(
             visible = switcherOpen,
             enter = if (settings.animations) fadeIn(nexusTween()) + scaleIn(nexusTween(), initialScale = 0.96f) else EnterTransition.None,
