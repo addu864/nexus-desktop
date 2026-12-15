@@ -17,6 +17,7 @@ A native Kotlin + Jetpack Compose home-screen app that gives Android phones a de
 - **Files (Phase 4)**: a file manager in a Nexus window (Start → Nexus apps → Files). By default it uses folders you pick with the system folder picker (Storage Access Framework); access is kept across reboots until you choose *Remove access*. Optionally, turn on **All files access** (Android 11+, in system Settings) or the storage permission (Android 10) to browse all of internal storage. Browse with breadcrumbs, create folders, rename, copy / cut / paste (also between locations), delete with confirmation, select several items, show or hide hidden files, and open files in other apps (`ACTION_VIEW`, through `FileProvider` for All-files paths). Copying and moving run in the background with progress and a Cancel button; name clashes become "name (1).ext"; copying a folder into itself is refused.
 - **Keyboard, mouse and touch (Phase 5)**: with a hardware keyboard, tap Meta (or Search, or Ctrl+Esc) for Start, use ↑ ↓ Enter in Start results, Alt+Tab / Alt+Shift+Tab to switch windows (release Alt to choose), Alt+F4 or Ctrl+W to close a Nexus window, Meta+↑ / Meta+↓ to maximize / minimize, Meta+D to show the desktop, Meta+E for Files, Meta+I for Settings, Meta+A for quick settings, Esc to close menus. In Files: Ctrl+C / X / V, Ctrl+A, F2 rename, Delete, Backspace or Alt+↑ for up, Enter to open. F1 or Ctrl+/ opens the **Keyboard shortcuts** window. With a mouse: right-click opens context menus on desktop icons, the desktop itself (wallpaper, Files, Settings, Show desktop, shortcuts), taskbar items, Start rows and files; hover highlights; the scroll wheel scrolls lists; the window resize corner shows a crosshair. Touch: long-press is the context menu everywhere, drag windows by the title bar, swipe up on an empty part of the desktop for Start and down for quick settings.
 - **Settings (Phase 6)**: the Settings window (Start → Nexus apps, Meta+I, or the desktop menu) changes everything live and saves it with DataStore: accent colour (six muted tones), panel transparency, wallpaper picture fit / fill, dim and blur (blur needs Android 12+), icon size, grid density, icon labels, taskbar at the bottom or top, taskbar auto-hide (a thin strip at the edge brings it back; it hides again 5 s after you're done), 12 / 24-hour or system clock, seconds, animations on/off and speed, plus the running-apps and window options. **Export** writes a small JSON file of these preferences only (no app lists, notes or files) with the system file picker; **Import** reads one back (unknown or out-of-range values fall back to defaults); **Reset** restores defaults without touching your icons, pins, favourites, wallpaper, notes or folders.
+- **Compatibility (Phase 7)**: adapts to phone portrait, landscape, tablets and large/external displays (windows open maximized on small screens, the date hides on narrow taskbars, Start scales), keeps open windows across process death, and hides or explains features the device lacks. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 - **Quick settings**: the slider button on the taskbar opens a flyout with tiles for Internet, Wi-Fi, Volume and NFC (Android 10+ Settings panels that slide up over Nexus), plus Bluetooth, Display, Battery, Home app, Wallpaper and All settings. NFC only appears on devices that have it. Android doesn't let third-party apps flip these toggles themselves, so each tile opens the real system panel.
 - Back and Home close open panels.
 
@@ -59,10 +60,29 @@ Permissions: nothing is requested at install. Optional, each explained in the ap
 ## Build
 Requirements: JDK 17+ (built here with JDK 21; the code targets Java 17) and the Android SDK (platform 35, build-tools 35). Put `sdk.dir` in `local.properties` or set `ANDROID_HOME`.
 ```
-./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest lintDebug
+./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk (~29 MB, unshrunk)
+./gradlew assembleOptimized      # app/build/outputs/apk/optimized/app-optimized.apk (~3 MB, R8, debug-signed)
+./gradlew assembleRelease        # app/build/outputs/apk/release/ (R8; unsigned unless you add a keystore)
+./gradlew testDebugUnitTest lintDebug   # JVM unit tests + Robolectric Compose UI tests, lint
 ```
-Versions: AGP 8.7.3, Gradle 8.11.1 (wrapper), Kotlin 2.0.21 with the Compose compiler plugin, Compose BOM 2024.12.01, DataStore 1.1.1, Coil 2.7.0. minSdk 29 (Android 10), target/compileSdk 35. The project also opens directly in Android Studio.
+Versions: AGP 8.7.3, Gradle 8.11.1 (wrapper), Kotlin 2.0.21 with the Compose compiler plugin, Compose BOM 2024.12.01, DataStore 1.1.1, Coil 2.7.0, Robolectric 4.14.1 (tests). minSdk 29 (Android 10), target/compileSdk 35. The project also opens directly in Android Studio.
+
+### Signing a release
+No signing keys are included or generated. To sign `assembleRelease`, create a keystore once and keep it (and its passwords) safe; you need the same key for every future update:
+```
+keytool -genkeypair -v -keystore nexus-release.jks -alias nexus -keyalg RSA -keysize 4096 -validity 10000
+```
+Then create `keystore.properties` next to `settings.gradle.kts` (it's git-ignored):
+```
+storeFile=/absolute/path/nexus-release.jks
+storePassword=…
+keyAlias=nexus
+keyPassword=…
+```
+or set `NEXUS_KEYSTORE`, `NEXUS_KEYSTORE_PASSWORD`, `NEXUS_KEY_ALIAS`, `NEXUS_KEY_PASSWORD`. A release-signed app can't be installed over the debug or optimized builds (different signature): uninstall those first.
+
+### Tests
+`testDebugUnitTest` runs the pure logic tests (grid, favourites, window manager, taskbar hints, file rules and operations, shortcuts, settings JSON, clock, layout) and Robolectric UI tests that start the real `MainActivity` and drive Start, Nexus windows (open / minimize / restore / close), the switcher, Settings and quick settings.
 
 ## Install without building
 Download `NexusDesktop-v0.1.0-debug.apk` from the [v0.1.0-phase1 release](https://github.com/addu864/nexus-desktop/releases/tag/v0.1.0-phase1), open it on the phone and allow "Install unknown apps" for your browser or file manager when asked. It's a debug build signed with a debug key, so uninstall it before installing a build signed with a different key.

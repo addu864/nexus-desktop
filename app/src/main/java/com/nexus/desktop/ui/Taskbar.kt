@@ -1,5 +1,8 @@
 package com.nexus.desktop.ui
 
+import com.nexus.desktop.domain.LayoutClass
+import com.nexus.desktop.domain.LayoutRules
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.LaunchedEffect
 import com.nexus.desktop.domain.ClockRules
 import com.nexus.desktop.ui.theme.LocalNexusSettings
@@ -286,6 +289,9 @@ private fun ClockDate() {
     val timeFormat = remember(pattern) { java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()) }
     Column(horizontalAlignment = Alignment.End) {
         Text(timeFormat.format(now), color = Color.White, fontSize = 13.sp, lineHeight = 15.sp)
-        Text(DateFormat.getDateFormat(context).format(now), color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, lineHeight = 13.sp)
+        val layout = LayoutClass.of(LocalConfiguration.current.screenWidthDp)
+        if (LayoutRules.showDate(layout)) {
+            Text(DateFormat.getDateFormat(context).format(now), color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, lineHeight = 13.sp)
+        }
     }
 }

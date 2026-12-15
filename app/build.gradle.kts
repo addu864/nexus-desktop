@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -16,11 +18,39 @@ android {
         versionName = "0.1.0"
     }
 
+    // Release signing comes only from a local keystore.properties (never committed) or env vars.
+    // Without them, assembleRelease produces an unsigned APK. See README "Signing a release".
+    val keystoreProps = Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    fun secret(key: String, env: String): String? = keystoreProps.getProperty(key) ?: System.getenv(env)
+    val storePath = secret("storeFile", "NEXUS_KEYSTORE")
+    signingConfigs {
+        if (storePath != null) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = secret("storePassword", "NEXUS_KEYSTORE_PASSWORD")
+                keyAlias = secret("keyAlias", "NEXUS_KEY_ALIAS")
+                keyPassword = secret("keyPassword", "NEXUS_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (storePath != null) signingConfig = signingConfigs.getByName("release")
+        }
+        // Same R8-shrunk code as release, signed with the local debug key so it can be sideloaded
+        // and updated over the debug build. Not for distribution.
+        create("optimized") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            versionNameSuffix = "-optimized"
         }
     }
     compileOptions {
@@ -32,6 +62,12 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    testOptions {
+        unitTests {
+            // Robolectric + Compose UI tests run on the JVM with real resources.
+            isIncludeAndroidResources = true
+        }
     }
 }
 
@@ -48,8 +84,15 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.coil.compose)
+    // Installs the baseline profiles shipped inside Compose and other AndroidX libraries.
+    implementation(libs.androidx.profileinstaller)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
     // Real org.json for JVM unit tests (Android's copy is stubbed there).
     testImplementation(libs.org.json)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 }

@@ -3,6 +3,8 @@ package com.nexus.desktop.ui
 import android.app.Application
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import com.nexus.desktop.domain.WindowsCodec
 import androidx.lifecycle.viewModelScope
 import com.nexus.desktop.NexusApp
 import com.nexus.desktop.data.AppEntry
@@ -37,7 +39,7 @@ sealed interface SwitchTarget {
 }
 
 /** Internal Nexus windows, the switcher, taskbar activity hints, settings and Notes. */
-class WorkspaceViewModel(application: Application) : AndroidViewModel(application) {
+class WorkspaceViewModel(application: Application, private val savedState: SavedStateHandle) : AndroidViewModel(application) {
     private val nexus = application as NexusApp
     private val settingsRepo = nexus.settingsRepository
     private val usageAccess = nexus.usageAccess
@@ -47,7 +49,8 @@ class WorkspaceViewModel(application: Application) : AndroidViewModel(applicatio
     val settings: StateFlow<NexusSettings> =
         settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, NexusSettings())
 
-    private val _windows = MutableStateFlow(WindowsState())
+    // Restored after process death; saved on every change below.
+    private val _windows = MutableStateFlow(WindowsCodec.decode(savedState.get<String>(KEY_WINDOWS)))
     val windows: StateFlow<WindowsState> = _windows.asStateFlow()
     private var area = Area(360f, 600f)
 
@@ -75,6 +78,7 @@ class WorkspaceViewModel(application: Application) : AndroidViewModel(applicatio
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
+        viewModelScope.launch { _windows.collect { savedState[KEY_WINDOWS] = WindowsCodec.encode(it) } }
         refreshSystemState()
         viewModelScope.launch {
             while (true) { delay(30_000); refreshUsage() }
@@ -204,4 +208,6 @@ class WorkspaceViewModel(application: Application) : AndroidViewModel(applicatio
     fun deviceInfo(): DeviceInfo = SystemInfo.read(getApplication(), _freeform.value, _usageGranted.value)
 
     private fun toast(msg: String) = Toast.makeText(getApplication(), msg, Toast.LENGTH_SHORT).show()
+
+    private companion object { const val KEY_WINDOWS = "open_windows" }
 }

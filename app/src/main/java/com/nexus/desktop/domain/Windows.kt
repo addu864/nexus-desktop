@@ -55,7 +55,8 @@ object WindowRules {
         val h = kind.defaultH.coerceAtMost(area.h - 16f).coerceAtLeast(MIN_H.coerceAtMost(area.h))
         val x = (24f + 28f * n).coerceAtMost((area.w - w).coerceAtLeast(0f))
         val y = (16f + 28f * n).coerceAtMost((area.h - h).coerceAtLeast(0f))
-        val win = NexusWindow(s.nextId, kind, WindowFrame(x, y, w, h))
+        val state = if (LayoutRules.openMaximized(area)) WindowState.Maximized else WindowState.Normal
+        val win = NexusWindow(s.nextId, kind, WindowFrame(x, y, w, h), state)
         return s.copy(windows = s.windows + win, nextId = s.nextId + 1)
     }
 

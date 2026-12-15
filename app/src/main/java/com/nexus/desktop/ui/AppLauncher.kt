@@ -1,5 +1,7 @@
 package com.nexus.desktop.ui
 
+import com.nexus.desktop.domain.LayoutClass
+import com.nexus.desktop.domain.LayoutRules
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -116,7 +118,8 @@ fun AppLauncher(
     val hasKeyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
     LaunchedEffect(hasKeyboard) { if (hasKeyboard) runCatching { focus.requestFocus() } }
     Surface(
-        modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = 560.dp),
+        modifier.widthIn(max = LayoutRules.startMenuMaxWidth(LayoutClass.of(LocalConfiguration.current.screenWidthDp)).dp).fillMaxWidth()
+            .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.75f).dp.coerceAtMost(600.dp)),
         shape = RoundedCornerShape(16.dp),
         color = PanelColor,
         shadowElevation = 12.dp,

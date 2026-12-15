@@ -24,3 +24,5 @@
 | Edge gestures | Not used | System gesture navigation owns the screen edges, so Nexus's swipe gestures only work on empty desktop space. |
 | Blur | Android 12+ only | `Modifier.blur` uses RenderEffect, which exists from Android 12. On Android 10–11 the blur slider is disabled. Panels use transparency, not live background blur (real-time backdrop blur isn't available to Compose apps without heavy workarounds). |
 | Settings export | Preferences only | The export file has no wallpaper picture (a private file), app lists, notes or folder permissions, since those don't move between devices. |
+| Device testing | Not done by the developer | Builds were verified with unit tests, Robolectric UI tests and lint only. See docs/COMPATIBILITY.md for what to check on a real device. |
+| Baseline profile | Library profiles only | A Nexus-specific baseline profile needs an emulator or device to record. |

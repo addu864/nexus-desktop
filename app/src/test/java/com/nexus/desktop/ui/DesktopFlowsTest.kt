@@ -1,0 +1,67 @@
+package com.nexus.desktop.ui
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nexus.desktop.MainActivity
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** Whole-app flows on Robolectric (JVM): Start menu, Nexus windows, switcher, settings. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w1280dp-h800dp-land")
+class DesktopFlowsTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun openFromStart(title: String) {
+        rule.onNodeWithContentDescription("Start").performClick()
+        rule.onNodeWithText("Search apps").performTextInput(title)
+        rule.onNode(hasText(title) and !hasSetTextAction()).performClick()
+        rule.waitForIdle()
+    }
+
+    @Test fun startMenuOpensAndSearches() {
+        rule.onNodeWithContentDescription("Start").performClick()
+        rule.onNodeWithText("Search apps").assertExists()
+        rule.onNodeWithText("Search apps").performTextInput("Files")
+        rule.onNode(hasText("Files") and !hasSetTextAction()).assertExists()
+    }
+
+    @Test fun openMinimizeRestoreAndCloseWindow() {
+        openFromStart("Notes")
+        rule.onAllNodes(hasContentDescription("Notes window", substring = true)).assertCountEquals(2) // window + taskbar entry
+        rule.onNodeWithContentDescription("Minimize").performClick()
+        rule.onAllNodes(hasContentDescription("Notes window", substring = true)).assertCountEquals(1) // taskbar entry only
+        rule.onAllNodes(hasContentDescription("Notes window", substring = true))[0].performClick() // taskbar entry restores
+        rule.onAllNodes(hasContentDescription("Notes window", substring = true)).assertCountEquals(2)
+        rule.onNodeWithContentDescription("Close").performClick()
+        rule.onAllNodes(hasContentDescription("Notes window", substring = true)).assertCountEquals(0)
+    }
+
+    @Test fun switcherListsNexusWindows() {
+        openFromStart("System info")
+        rule.onNodeWithContentDescription("Switch windows").performClick()
+        rule.onNodeWithText("Nexus window").assertExists()
+    }
+
+    @Test fun settingsWindowShowsSections() {
+        openFromStart("Settings")
+        rule.onNodeWithText("APPEARANCE").assertExists()
+        rule.onNodeWithText("Ice").assertExists()
+    }
+
+    @Test fun quickSettingsFlyout() {
+        rule.onNodeWithContentDescription("Quick settings").performClick()
+        rule.onNodeWithText("Quick settings").assertExists()
+        rule.onNodeWithText("All settings").assertExists()
+    }
+}
