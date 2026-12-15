@@ -55,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.desktop.domain.FileNode
 import com.nexus.desktop.domain.FileRules
 import com.nexus.desktop.ui.theme.Accent
+import com.nexus.desktop.ui.hoverHighlight
+import com.nexus.desktop.ui.onSecondaryClick
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
@@ -71,15 +73,13 @@ sealed interface NameDialog {
 @Composable
 fun FilesApp(vm: FileManagerViewModel) {
     val s by vm.state.collectAsStateWithLifecycle()
-    var nameDialog by remember { mutableStateOf<NameDialog?>(null) }
-    var confirmDelete by remember { mutableStateOf<List<FileNode>?>(null) }
 
     LifecycleResumeEffect(Unit) { vm.refreshHome(); onPauseOrDispose { } }
     LaunchedEffect(s.message) { if (s.message != null) { delay(2500); vm.dismissMessage() } }
 
     Column(Modifier.fillMaxSize()) {
         if (s.atHome) FilesHome(s, vm) else {
-            Toolbar(s, vm, onNewFolder = { nameDialog = NameDialog.NewFolder }, onDelete = { confirmDelete = s.selectedNodes })
+            Toolbar(s, vm, onNewFolder = vm::requestNewFolder, onDelete = vm::deleteSelection)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     s.loading -> Text("Loading…", color = Dim, modifier = Modifier.padding(16.dp))
@@ -87,7 +87,7 @@ fun FilesApp(vm: FileManagerViewModel) {
                     else -> LazyColumn(Modifier.fillMaxSize()) {
                         items(s.visibleEntries, key = { it.id }) { node ->
                             FileRow(node, selected = node.id in s.selection, selectionMode = s.selection.isNotEmpty(), vm = vm,
-                                onRename = { nameDialog = NameDialog.Rename(node) }, onDelete = { confirmDelete = listOf(node) })
+                                onRename = { vm.requestRename(node) }, onDelete = { vm.requestDelete(listOf(node)) })
                         }
                     }
                 }
@@ -96,22 +96,22 @@ fun FilesApp(vm: FileManagerViewModel) {
         StatusStrip(s, vm)
     }
 
-    nameDialog?.let { d ->
+    s.dialog?.let { d ->
         NameInputDialog(
             title = if (d is NameDialog.Rename) "Rename" else "New folder",
             initial = if (d is NameDialog.Rename) d.node.name else "New folder",
             validate = { vm.nameError(it, (d as? NameDialog.Rename)?.node) },
-            onConfirm = { name -> if (d is NameDialog.Rename) vm.rename(d.node, name) else vm.createFolder(name); nameDialog = null },
-            onDismiss = { nameDialog = null },
+            onConfirm = { name -> vm.dismissDialogs(); if (d is NameDialog.Rename) vm.rename(d.node, name) else vm.createFolder(name) },
+            onDismiss = vm::dismissDialogs,
         )
     }
-    confirmDelete?.let { nodes ->
+    s.confirmDelete?.let { nodes ->
         AlertDialog(
-            onDismissRequest = { confirmDelete = null },
+            onDismissRequest = vm::dismissDialogs,
             title = { Text("Delete " + if (nodes.size == 1) "\"" + nodes[0].name + "\"?" else nodes.size.toString() + " items?") },
             text = { Text("This can't be undone. Folders are deleted with everything inside them.") },
-            confirmButton = { TextButton(onClick = { vm.delete(nodes); confirmDelete = null }) { Text("Delete", color = Color(0xFFE57373)) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { vm.dismissDialogs(); vm.delete(nodes) }) { Text("Delete", color = Color(0xFFE57373)) } },
+            dismissButton = { TextButton(onClick = vm::dismissDialogs) { Text("Cancel") } },
         )
     }
 }
@@ -156,6 +156,8 @@ private fun FilesHome(s: FilesUiState, vm: FileManagerViewModel) {
 private fun LocationRow(title: String, subtitle: String, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.05f))
+            .hoverHighlight()
+            .then(if (onLongClick != null) Modifier.onSecondaryClick { onLongClick() } else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -208,6 +210,8 @@ private fun FileRow(
         Row(
             Modifier.fillMaxWidth()
                 .background(if (selected) Accent.copy(alpha = 0.15f) else Color.Transparent)
+                .hoverHighlight(androidx.compose.ui.graphics.RectangleShape)
+                .onSecondaryClick { menu = true }
                 .combinedClickable(
                     onClick = { if (selectionMode) vm.toggleSelect(node) else if (node.isDir) vm.openDir(node) else vm.open(node) },
                     onLongClick = { menu = true },

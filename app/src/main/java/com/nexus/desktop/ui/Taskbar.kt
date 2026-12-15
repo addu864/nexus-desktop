@@ -112,6 +112,7 @@ private fun StartButton(highlighted: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
             .background(if (highlighted) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+            .hoverHighlight()
             .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) }
             .semantics { contentDescription = "Start" },
         contentAlignment = Alignment.Center,
@@ -132,6 +133,7 @@ private fun QuickSettingsButton(highlighted: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
             .background(if (highlighted) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+            .hoverHighlight()
             .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) }
             .semantics { contentDescription = "Quick settings" },
         contentAlignment = Alignment.Center,
@@ -155,6 +157,7 @@ private fun TaskViewButton(highlighted: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
             .background(if (highlighted) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+            .hoverHighlight()
             .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) }
             .semantics { contentDescription = "Switch windows" },
         contentAlignment = Alignment.Center,
@@ -174,6 +177,8 @@ private fun TaskbarAppButton(item: TaskbarAppItem, actions: AppActions) {
     var menuOpen by remember { mutableStateOf(false) }
     Box(
         Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+            .hoverHighlight()
+            .onSecondaryClick { menuOpen = true }
             .pointerInput(app.component) {
                 detectTapGestures(onTap = { actions.launch(app) }, onLongPress = { menuOpen = true })
             }
@@ -209,6 +214,8 @@ private fun TaskbarWindowButton(w: NexusWindow, focused: Boolean, a: TaskbarWind
     Box(
         Modifier.height(44.dp).clip(RoundedCornerShape(10.dp))
             .background(if (focused) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+            .hoverHighlight()
+            .onSecondaryClick { menuOpen = true }
             .pointerInput(w.id) { detectTapGestures(onTap = { a.click(w.id) }, onLongPress = { menuOpen = true }) }
             .padding(horizontal = 10.dp)
             .semantics { contentDescription = w.title + " window" + if (minimized) ", minimized" else "" },

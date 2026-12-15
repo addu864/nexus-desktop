@@ -47,6 +47,8 @@ data class FilesUiState(
     val progress: OpProgress? = null,
     val showHidden: Boolean = false,
     val message: String? = null,
+    val dialog: NameDialog? = null,
+    val confirmDelete: List<FileNode>? = null,
 ) {
     val currentDir: String? get() = crumbs.lastOrNull()?.id
     val visibleEntries: List<FileNode> get() = if (showHidden) entries else entries.filterNot(FileRules::hidden)
@@ -199,6 +201,26 @@ class FileManagerViewModel(application: Application) : AndroidViewModel(applicat
         val src = sources[_state.value.sourceKey ?: return] ?: return
         runOp { ops.delete(nodes, src, ::onProgress) }
     }
+
+    // --- dialogs (state lives here so keyboard shortcuts can open them) ---
+    fun requestNewFolder() { if (!_state.value.atHome) _state.update { it.copy(dialog = NameDialog.NewFolder) } }
+    fun requestRename(node: FileNode) = _state.update { it.copy(dialog = NameDialog.Rename(node)) }
+    fun requestDelete(nodes: List<FileNode>) { if (nodes.isNotEmpty()) _state.update { it.copy(confirmDelete = nodes) } }
+    fun dismissDialogs() = _state.update { it.copy(dialog = null, confirmDelete = null) }
+
+    // --- keyboard shortcuts act on the selection ---
+    fun copySelection() = copy(_state.value.selectedNodes)
+    fun cutSelection() = cut(_state.value.selectedNodes)
+    fun renameSelection() {
+        val sel = _state.value.selectedNodes
+        if (sel.size == 1) requestRename(sel[0]) else _state.update { it.copy(message = "Select one item to rename") }
+    }
+    fun deleteSelection() = requestDelete(_state.value.selectedNodes)
+    fun openSelection() {
+        val sel = _state.value.selectedNodes.singleOrNull() ?: return
+        if (sel.isDir) openDir(sel) else open(sel)
+    }
+    fun upOrHome() { if (!_state.value.atHome) up() }
 
     fun cancelOp() { opJob?.cancel() }
     fun dismissError() = _state.update { it.copy(error = null) }

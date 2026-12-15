@@ -1,5 +1,19 @@
 package com.nexus.desktop.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.background
+import android.content.res.Configuration
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
@@ -14,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
@@ -74,6 +87,34 @@ fun AppLauncher(
     }
     val favSet = remember(favourites) { favourites.map { it.component }.toSet() }
     val showFavourites = query.isBlank() && favourites.isNotEmpty()
+    val nexusApps = remember(query) { WindowKind.entries.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) } }
+    // Flat row list (headers + entries) so keyboard selection can scroll to a row.
+    val rows = remember(nexusApps, showFavourites, favourites, filtered) {
+        buildList {
+            if (nexusApps.isNotEmpty()) { add(StartRow.Header("Nexus apps · open in a Nexus window")); nexusApps.forEach { add(StartRow.Nexus(it)) } }
+            if (showFavourites) {
+                add(StartRow.Header("Favourites"))
+                favourites.forEachIndexed { i, a -> add(StartRow.App(a, favouriteSection = true, first = i == 0, last = i == favourites.lastIndex)) }
+                add(StartRow.Header("All apps"))
+            }
+            filtered.forEach { add(StartRow.App(it, favouriteSection = false, first = false, last = false)) }
+        }
+    }
+    val selectable = remember(rows) { rows.indices.filter { rows[it] !is StartRow.Header } }
+    var sel by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(query) { sel = if (query.isBlank()) -1 else 0 }
+    val listState = rememberLazyListState()
+    LaunchedEffect(sel, selectable) { selectable.getOrNull(sel)?.let { listState.animateScrollToItem((it - 1).coerceAtLeast(0)) } }
+    fun activate(row: StartRow?) {
+        when (row) {
+            is StartRow.Nexus -> onOpenNexusApp(row.kind)
+            is StartRow.App -> actions.launch(row.app)
+            else -> {}
+        }
+    }
+    val focus = remember { FocusRequester() }
+    val hasKeyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
+    LaunchedEffect(hasKeyboard) { if (hasKeyboard) runCatching { focus.requestFocus() } }
     Surface(
         modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = 560.dp),
         shape = RoundedCornerShape(16.dp),
@@ -87,31 +128,35 @@ fun AppLauncher(
                 placeholder = { Text("Search apps") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent { e ->
+                    if (e.type != KeyEventType.KeyDown || selectable.isEmpty()) return@onPreviewKeyEvent false
+                    when (e.key) {
+                        Key.DirectionDown -> { sel = (sel + 1).coerceAtMost(selectable.lastIndex); true }
+                        Key.DirectionUp -> { sel = (sel - 1).coerceAtLeast(0); true }
+                        Key.Enter, Key.NumPadEnter -> { activate(rows.getOrNull(selectable.getOrElse(sel.coerceAtLeast(0)) { -1 })); true }
+                        else -> false
+                    }
+                },
             )
             Spacer(Modifier.size(8.dp))
             when {
                 !loaded -> Hint("Loading apps…")
-                filtered.isEmpty() -> Hint(if (apps.isEmpty()) "No launchable apps found" else "No apps match \"$query\"")
+                filtered.isEmpty() && nexusApps.isEmpty() -> Hint(if (apps.isEmpty()) "No launchable apps found" else "No apps match \"$query\"")
             }
-            LazyColumn(Modifier.weight(1f, fill = false)) {
-                val nexusApps = WindowKind.entries.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
-                if (nexusApps.isNotEmpty()) {
-                    item(key = "h_nexus") { SectionHeader("Nexus apps · open in a Nexus window") }
-                    items(nexusApps, key = { "nx_" + it.name }) { kind -> NexusAppRow(kind) { onOpenNexusApp(kind) } }
-                }
-                if (showFavourites) {
-                    item(key = "h_fav") { SectionHeader("Favourites") }
-                    items(favourites, key = { "fav_" + it.component }) { app ->
-                        LauncherRow(app, isPinned = app.component in pinned, isFavourite = true, actions = actions,
-                            favouriteActions = favouriteActions,
-                            canMoveUp = app != favourites.first(), canMoveDown = app != favourites.last())
+            val selectedRow = selectable.getOrNull(sel) ?: -1
+            LazyColumn(Modifier.weight(1f, fill = false), state = listState) {
+                itemsIndexed(rows, key = { _, r -> r.key }) { i, row ->
+                    val highlighted = i == selectedRow
+                    when (row) {
+                        is StartRow.Header -> SectionHeader(row.text)
+                        is StartRow.Nexus -> NexusAppRow(row.kind, highlighted) { onOpenNexusApp(row.kind) }
+                        is StartRow.App -> LauncherRow(
+                            row.app, isPinned = row.app.component in pinned, isFavourite = row.favouriteSection || row.app.component in favSet,
+                            actions = actions, favouriteActions = favouriteActions, highlighted = highlighted,
+                            canMoveUp = if (row.favouriteSection) !row.first else null,
+                            canMoveDown = if (row.favouriteSection) !row.last else null,
+                        )
                     }
-                    item(key = "h_all") { SectionHeader("All apps") }
-                }
-                items(filtered, key = { it.component }) { app ->
-                    LauncherRow(app, isPinned = app.component in pinned, isFavourite = app.component in favSet,
-                        actions = actions, favouriteActions = favouriteActions)
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Color.White.copy(alpha = 0.12f))
@@ -124,10 +169,20 @@ fun AppLauncher(
     }
 }
 
+private sealed interface StartRow {
+    val key: String
+    data class Header(val text: String) : StartRow { override val key get() = "h_" + text }
+    data class Nexus(val kind: WindowKind) : StartRow { override val key get() = "nx_" + kind.name }
+    data class App(val app: AppEntry, val favouriteSection: Boolean, val first: Boolean, val last: Boolean) : StartRow {
+        override val key get() = (if (favouriteSection) "fav_" else "") + app.component
+    }
+}
+
 @Composable
-private fun NexusAppRow(kind: WindowKind, onClick: () -> Unit) {
+private fun NexusAppRow(kind: WindowKind, highlighted: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().background(if (highlighted) Accent.copy(alpha = 0.15f) else Color.Transparent, RoundedCornerShape(10.dp))
+            .hoverHighlight().clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).border(1.dp, Accent.copy(alpha = 0.7f), RoundedCornerShape(9.dp)),
@@ -158,6 +213,7 @@ private fun LauncherRow(
     isFavourite: Boolean,
     actions: AppActions,
     favouriteActions: FavouriteActions,
+    highlighted: Boolean = false,
     canMoveUp: Boolean? = null,
     canMoveDown: Boolean? = null,
 ) {
@@ -165,6 +221,9 @@ private fun LauncherRow(
     Box {
         Row(
             Modifier.fillMaxWidth()
+                .background(if (highlighted) Accent.copy(alpha = 0.15f) else Color.Transparent, RoundedCornerShape(10.dp))
+                .hoverHighlight()
+                .onSecondaryClick { menuOpen = true }
                 .combinedClickable(onClick = { actions.launch(app) }, onLongClick = { menuOpen = true })
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

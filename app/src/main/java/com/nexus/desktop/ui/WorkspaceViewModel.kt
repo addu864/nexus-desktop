@@ -114,10 +114,41 @@ class WorkspaceViewModel(application: Application) : AndroidViewModel(applicatio
     fun switchTargets(): List<SwitchTarget> =
         _windows.value.mru.map { SwitchTarget.Window(it.id, it.title) } +
             taskbarApps.value.filter { it.activity != null }.map { SwitchTarget.App(it) }
-    fun openSwitcher() { _switcherOpen.value = true }
-    fun closeSwitcher() { _switcherOpen.value = false }
+    private val _switcherSelection = MutableStateFlow(-1)
+    /** Keyboard-highlighted switcher entry (Alt+Tab), or -1. */
+    val switcherSelection: StateFlow<Int> = _switcherSelection.asStateFlow()
+
+    fun openSwitcher() { _switcherSelection.value = -1; _switcherOpen.value = true }
+    fun closeSwitcher() { _switcherOpen.value = false; _switcherSelection.value = -1 }
+
+    /** Alt+Tab: open the switcher on the next entry, or move the highlight. */
+    fun switchStep(delta: Int) {
+        val n = switchTargets().size
+        if (n == 0) { _switcherOpen.value = true; return }
+        if (!_switcherOpen.value || _switcherSelection.value < 0) {
+            _switcherOpen.value = true
+            _switcherSelection.value = (if (delta > 0) 1 else -1).mod(n)
+        } else {
+            _switcherSelection.value = (_switcherSelection.value + delta).mod(n)
+        }
+    }
+
+    /** Alt released: switch to the highlighted entry. */
+    fun commitSwitch() {
+        val i = _switcherSelection.value
+        val targets = switchTargets()
+        if (_switcherOpen.value && i in targets.indices) switchTo(targets[i]) else if (i >= 0) closeSwitcher()
+    }
+
+    fun showDesktop() { _windows.value = WindowRules.minimizeAll(_windows.value) }
+    fun closeFocused(): Boolean { val id = _windows.value.focusedId ?: return false; close(id); return true }
+    fun maximizeFocused() { _windows.value.focusedId?.let { toggleMaximize(it) } }
+    fun minimizeFocused() { _windows.value.focusedId?.let { minimize(it) } }
+    fun focusedKind(): WindowKind? = _windows.value.let { s -> s.windows.firstOrNull { it.id == s.focusedId }?.kind }
+
     fun switchTo(t: SwitchTarget) {
         _switcherOpen.value = false
+        _switcherSelection.value = -1
         when (t) {
             is SwitchTarget.Window -> focus(t.id)
             is SwitchTarget.App -> launchApp(t.item.app)

@@ -9,6 +9,7 @@ enum class WindowKind(val title: String, val singleInstance: Boolean, val defaul
     Notes("Notes", true, 360f, 320f),
     SystemInfo("System info", true, 360f, 420f),
     Settings("Settings", true, 420f, 480f),
+    Shortcuts("Keyboard shortcuts", true, 420f, 460f),
 }
 
 enum class WindowState { Normal, Minimized, Maximized }
@@ -67,6 +68,11 @@ object WindowRules {
         if (restored == win && s.windows.last().id == id) return s
         return s.copy(windows = s.windows.filterNot { it.id == id } + restored)
     }
+
+    /** Show desktop: minimize every window (z-order kept). */
+    fun minimizeAll(s: WindowsState): WindowsState = s.copy(windows = s.windows.map {
+        if (it.state == WindowState.Minimized) it else it.copy(state = WindowState.Minimized, restoreMaximized = it.state == WindowState.Maximized)
+    })
 
     fun close(s: WindowsState, id: Int): WindowsState = s.copy(windows = s.windows.filterNot { it.id == id })
 

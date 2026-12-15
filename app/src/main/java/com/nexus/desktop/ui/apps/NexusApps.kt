@@ -145,3 +145,22 @@ fun WorkspaceSettings(
             openAppsInWindow && freeformSupported, enabled = freeformSupported, onChange = onOpenAppsInWindow)
     }
 }
+
+/** Keyboard, mouse and touch shortcuts, from the same table the key handler uses. */
+@Composable
+fun ShortcutsApp() {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp)) {
+        com.nexus.desktop.domain.Shortcuts.help.forEach { (group, rows) ->
+            SettingsSection(group) {
+                rows.forEach { h ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(h.keys, color = Accent, fontSize = 12.sp, modifier = Modifier.width(150.dp))
+                        Text(h.description, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        Text("Meta is the Windows / Command / Search key on most keyboards. Some devices reserve Meta shortcuts for the system.",
+            color = Dim, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(vertical = 12.dp))
+    }
+}

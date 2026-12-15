@@ -64,6 +64,11 @@ class WindowRulesTest {
         val s = WindowRules.fit(two(), small)
         assertTrue(s.windows.all { it.frame.w <= 300f && it.frame.h <= 250f && it.frame.y <= 250f - WindowRules.TITLE_H })
     }
+    @Test fun minimizeAllHidesEverything() {
+        val s = WindowRules.minimizeAll(WindowRules.toggleMaximize(two(), 1))
+        assertNull(s.focusedId)
+        assertTrue(s.windows.first { it.id == 1 }.restoreMaximized)
+    }
     @Test fun switchOrderIsMru() {
         val s = two()
         assertEquals(1, WindowRules.nextInSwitchOrder(s))

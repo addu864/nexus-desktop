@@ -38,6 +38,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import com.nexus.desktop.ui.hoverHighlight
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -163,6 +166,7 @@ private fun WindowFrame(
                             }
                         }
                         .semantics { contentDescription = "Resize" }
+                        .pointerHoverIcon(PointerIcon.Crosshair)
                         .drawBehind {
                             val c = Color.White.copy(alpha = 0.35f)
                             for (i in 1..3) {
@@ -185,6 +189,7 @@ private fun TitleButton(
 ) {
     Box(
         Modifier.size(width = 42.dp, height = WindowRules.TITLE_H.dp)
+            .hoverHighlight(androidx.compose.ui.graphics.RectangleShape, hover)
             .clickable(onClick = onClick)
             .semantics { contentDescription = label }
             .drawBehind { draw(Color.White.copy(alpha = 0.8f)) },

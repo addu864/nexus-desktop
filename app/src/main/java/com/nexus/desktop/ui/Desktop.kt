@@ -1,5 +1,7 @@
 package com.nexus.desktop.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -40,14 +42,37 @@ fun DesktopGrid(
     onMove: (DesktopItem, Int, Int) -> Unit,
     onGridSize: (Int, Int) -> Unit,
     onEmptyTap: () -> Unit,
-    onEmptyLongPress: () -> Unit,
+    desktopMenu: List<Pair<String, () -> Unit>>,
+    onSwipeUp: () -> Unit,
+    onSwipeDown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var menuAt by remember { mutableStateOf<Offset?>(null) }
     BoxWithConstraints(
-        modifier.pointerInput(Unit) {
-            detectTapGestures(onTap = { onEmptyTap() }, onLongPress = { onEmptyLongPress() })
-        }
+        modifier
+            .onSecondaryClick { menuAt = it }
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { menuAt = null; onEmptyTap() }, onLongPress = { menuAt = it })
+            }
+            .pointerInput(Unit) {
+                // Swipe up on empty desktop opens Start, swipe down opens quick settings.
+                var total = 0f
+                val threshold = 80.dp.toPx()
+                detectVerticalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragEnd = { if (total < -threshold) onSwipeUp() else if (total > threshold) onSwipeDown() },
+                ) { change, dy -> change.consume(); total += dy }
+            }
     ) {
+        menuAt?.let { at ->
+            Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
+                DropdownMenu(expanded = true, onDismissRequest = { menuAt = null }) {
+                    desktopMenu.forEach { (label, action) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = { menuAt = null; action() })
+                    }
+                }
+            }
+        }
         val columns = (maxWidth / CellWidth).toInt().coerceAtLeast(1)
         val rows = (maxHeight / CellHeight).toInt().coerceAtLeast(1)
         LaunchedEffect(columns, rows) { onGridSize(columns, rows) }
@@ -121,6 +146,8 @@ private fun DesktopShortcut(
                     drag += amount
                 }
             }
+            .onSecondaryClick { menuOpen = true }
+            .hoverHighlight(RoundedCornerShape(12.dp))
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { actions.launch(currentItem.app) },

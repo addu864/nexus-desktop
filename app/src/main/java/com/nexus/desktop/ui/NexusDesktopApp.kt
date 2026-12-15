@@ -41,6 +41,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexus.desktop.ui.files.FileManagerViewModel
 import com.nexus.desktop.ui.files.FilesApp
 import com.nexus.desktop.ui.apps.NotesApp
+import com.nexus.desktop.ui.apps.ShortcutsApp
 import com.nexus.desktop.ui.apps.SettingsSection
 import com.nexus.desktop.ui.apps.SystemInfoApp
 import com.nexus.desktop.ui.apps.WorkspaceSettings
@@ -64,6 +65,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     val settings by ws.settings.collectAsStateWithLifecycle()
     val usageGranted by ws.usageGranted.collectAsStateWithLifecycle()
     val notes by ws.notes.collectAsStateWithLifecycle()
+    val switcherSelection by ws.switcherSelection.collectAsStateWithLifecycle()
 
     val favouriteActions = remember(vm) {
         FavouriteActions(add = { vm.addFavourite(it) }, remove = { vm.removeFavourite(it) }, move = { app, d -> vm.moveFavourite(app, d) })
@@ -108,13 +110,22 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
                     onMove = { item, c, r -> vm.moveShortcut(item.app, c, r) },
                     onGridSize = vm::onGridSize,
                     onEmptyTap = { vm.closeStartMenu(); ws.closeSwitcher() },
-                    onEmptyLongPress = vm::openWallpaperPicker,
+                    desktopMenu = listOf(
+                        "Change wallpaper…" to vm::openWallpaperPicker,
+                        "Open Files" to { ws.openWindow(WindowKind.Files) },
+                        "Settings" to { ws.openWindow(WindowKind.Settings) },
+                        "Show desktop" to ws::showDesktop,
+                        "Keyboard shortcuts" to { ws.openWindow(WindowKind.Shortcuts) },
+                    ),
+                    onSwipeUp = { ws.closeSwitcher(); if (!startOpen) vm.toggleStartMenu() },
+                    onSwipeDown = { ws.closeSwitcher(); if (!quickOpen) vm.toggleQuickSettings() },
                     modifier = Modifier.fillMaxSize().padding(top = 8.dp),
                 )
                 WindowLayer(windows, windowCallbacks, ws::onArea, Modifier.fillMaxSize()) { win ->
                     when (win.kind) {
                         WindowKind.Files -> FilesApp(viewModel<FileManagerViewModel>())
                         WindowKind.Notes -> NotesApp(notes, ws::saveNotes)
+                        WindowKind.Shortcuts -> ShortcutsApp()
                         WindowKind.SystemInfo -> SystemInfoApp(ws::deviceInfo)
                         WindowKind.Settings -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp)) {
                             WorkspaceSettings(
@@ -197,7 +208,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
             exit = fadeOut() + scaleOut(targetScale = 0.96f),
             modifier = Modifier.align(Alignment.Center).padding(16.dp),
         ) {
-            Switcher(targets = remember(windows, taskbarApps) { ws.switchTargets() }, selected = -1, onSelect = ws::switchTo)
+            Switcher(targets = remember(windows, taskbarApps) { ws.switchTargets() }, selected = switcherSelection, onSelect = ws::switchTo)
         }
 
         if (pickerOpen) {
