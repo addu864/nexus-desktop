@@ -1,5 +1,9 @@
 package com.nexus.desktop.ui
 
+import com.nexus.desktop.ui.theme.LocalNexusSettings
+import com.nexus.desktop.domain.WallpaperFit
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.draw.blur
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,23 +53,28 @@ fun presetBrush(index: Int): Brush =
 
 @Composable
 fun WallpaperLayer(choice: WallpaperChoice?, modifier: Modifier = Modifier) {
-    when (choice) {
-        null -> Box(modifier.fillMaxSize().background(Color.Black))
-        is WallpaperChoice.Preset -> Box(modifier.fillMaxSize().background(presetBrush(choice.index)))
-        is WallpaperChoice.Image -> {
-            var failed by remember(choice.path) { mutableStateOf(false) }
-            Box(modifier.fillMaxSize().background(presetBrush(0))) {
-                if (!failed) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current).data(File(choice.path)).crossfade(true).build(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        onError = { failed = true },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+    val s = LocalNexusSettings.current
+    Box(modifier.fillMaxSize()) {
+        when (choice) {
+            null -> Box(Modifier.fillMaxSize().background(Color.Black))
+            is WallpaperChoice.Preset -> Box(Modifier.fillMaxSize().background(presetBrush(choice.index)))
+            is WallpaperChoice.Image -> {
+                var failed by remember(choice.path) { mutableStateOf(false) }
+                Box(Modifier.fillMaxSize().background(if (s.wallpaperFit == WallpaperFit.Fit) SolidColor(Color.Black) else presetBrush(0))) {
+                    if (!failed) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(LocalContext.current).data(File(choice.path)).crossfade(s.animations).build(),
+                            contentDescription = null,
+                            contentScale = if (s.wallpaperFit == WallpaperFit.Fit) ContentScale.Fit else ContentScale.Crop,
+                            onError = { failed = true },
+                            // Blur needs Android 12+; on older versions this is a no-op.
+                            modifier = Modifier.fillMaxSize().then(if (s.wallpaperBlur > 0.5f) Modifier.blur(s.wallpaperBlur.dp) else Modifier),
+                        )
+                    }
                 }
             }
         }
+        if (s.wallpaperDim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = s.wallpaperDim)))
     }
 }
 

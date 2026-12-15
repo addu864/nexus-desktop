@@ -1,5 +1,24 @@
 package com.nexus.desktop.ui
 
+import kotlinx.coroutines.delay
+import com.nexus.desktop.ui.theme.nexusTween
+import com.nexus.desktop.ui.theme.flyoutExit
+import com.nexus.desktop.ui.theme.flyoutEnter
+import com.nexus.desktop.ui.apps.SettingsCallbacks
+import com.nexus.desktop.ui.apps.SettingsApp
+import com.nexus.desktop.domain.TaskbarPosition
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -96,12 +115,70 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
         }
     }
 
+    val atTop = settings.taskbarPosition == TaskbarPosition.Top
+    var revealed by remember { mutableStateOf(false) }
+    val anyFlyout = startOpen || quickOpen || switcherOpen
+    val taskbarShown = !settings.taskbarAutoHide || revealed || anyFlyout
+    // Auto-hide: hide again a few seconds after the last flyout closed.
+    LaunchedEffect(revealed, anyFlyout, settings.taskbarAutoHide) {
+        if (settings.taskbarAutoHide && revealed && !anyFlyout) { delay(5_000); revealed = false }
+    }
+    val settingsCallbacks = remember(ws, vm) {
+        SettingsCallbacks(
+            update = { f -> ws.updateSettings(f) },
+            chooseWallpaper = vm::openWallpaperPicker,
+            export = { ws.exportSettings(it) },
+            import = { ws.importSettings(it) },
+            reset = { ws.resetSettings() },
+            requestUsageAccess = ws::requestUsageAccess,
+        )
+    }
+    val taskbarSlot: @Composable () -> Unit = {
+        AnimatedVisibility(
+            visible = taskbarShown,
+            enter = if (settings.animations) expandVertically(nexusTween()) + fadeIn(nexusTween()) else EnterTransition.None,
+            exit = if (settings.animations) shrinkVertically(nexusTween()) + fadeOut(nexusTween()) else ExitTransition.None,
+        ) {
+                Taskbar(
+                    startMenuOpen = startOpen,
+                    apps = taskbarApps,
+                    windows = windows.windows.sortedBy { it.id },
+                    focusedWindow = windows.focusedId,
+                    windowActions = taskbarWindowActions,
+                    battery = battery,
+                    actions = actions,
+                    onStartClick = { ws.closeSwitcher(); vm.toggleStartMenu() },
+                    switcherOpen = switcherOpen,
+                    onSwitcherClick = { vm.closeStartMenu(); if (switcherOpen) ws.closeSwitcher() else ws.openSwitcher() },
+                    quickSettingsOpen = quickOpen,
+                    onQuickSettingsClick = { ws.closeSwitcher(); vm.toggleQuickSettings() },
+                    atTop = atTop,
+                )
+            }
+        if (!taskbarShown) {
+            // Reveal strip for the auto-hidden taskbar: tap or swipe it.
+            Box(
+                Modifier.fillMaxWidth()
+                    .then(if (atTop) Modifier.statusBarsPadding() else Modifier.navigationBarsPadding())
+                    .height(10.dp)
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .pointerInput(Unit) { detectTapGestures { revealed = true } }
+                    .pointerInput(Unit) { detectVerticalDragGestures { change, _ -> change.consume(); revealed = true } }
+                    .semantics { contentDescription = "Show taskbar" },
+            )
+        }
+    }
+    val flyoutPad = if (atTop) Modifier.statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = TaskbarHeight + 8.dp)
+        else Modifier.navigationBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = TaskbarHeight + 8.dp)
+
     Box(Modifier.fillMaxSize()) {
         WallpaperLayer(wallpaper)
         Column(Modifier.fillMaxSize()) {
+            if (atTop) taskbarSlot()
             Box(
                 Modifier.weight(1f).fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Horizontal + if (atTop) WindowInsetsSides.Bottom else WindowInsetsSides.Top)),
             ) {
                 DesktopGrid(
                     items = desktopItems,
@@ -109,7 +186,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
                     actions = actions,
                     onMove = { item, c, r -> vm.moveShortcut(item.app, c, r) },
                     onGridSize = vm::onGridSize,
-                    onEmptyTap = { vm.closeStartMenu(); ws.closeSwitcher() },
+                    onEmptyTap = { vm.closeStartMenu(); ws.closeSwitcher(); revealed = false },
                     desktopMenu = listOf(
                         "Change wallpaper…" to vm::openWallpaperPicker,
                         "Open Files" to { ws.openWindow(WindowKind.Files) },
@@ -127,55 +204,27 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
                         WindowKind.Notes -> NotesApp(notes, ws::saveNotes)
                         WindowKind.Shortcuts -> ShortcutsApp()
                         WindowKind.SystemInfo -> SystemInfoApp(ws::deviceInfo)
-                        WindowKind.Settings -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp)) {
-                            WorkspaceSettings(
-                                usageGranted = usageGranted,
-                                showRecentApps = settings.showRecentApps,
-                                onShowRecentApps = { ws.setShowRecentApps(it) },
-                                onRequestUsageAccess = ws::requestUsageAccess,
-                                freeformSupported = freeform,
-                                openAppsInWindow = settings.openAppsInWindow,
-                                onOpenAppsInWindow = { ws.setOpenAppsInWindow(it) },
-                            )
-                            SettingsSection("Wallpaper") {
-                                OutlinedButton(onClick = vm::openWallpaperPicker) { Text("Choose wallpaper…") }
-                            }
-                        }
+                        WindowKind.Settings -> SettingsApp(settings, usageGranted, freeform, settingsCallbacks)
                     }
                 }
             }
-            Taskbar(
-                startMenuOpen = startOpen,
-                apps = taskbarApps,
-                windows = windows.windows.sortedBy { it.id },
-                focusedWindow = windows.focusedId,
-                windowActions = taskbarWindowActions,
-                battery = battery,
-                actions = actions,
-                onStartClick = { ws.closeSwitcher(); vm.toggleStartMenu() },
-                switcherOpen = switcherOpen,
-                onSwitcherClick = { vm.closeStartMenu(); if (switcherOpen) ws.closeSwitcher() else ws.openSwitcher() },
-                quickSettingsOpen = quickOpen,
-                onQuickSettingsClick = { ws.closeSwitcher(); vm.toggleQuickSettings() },
-            )
+            if (!atTop) taskbarSlot()
         }
 
         if (startOpen || quickOpen || switcherOpen) {
             // Tap outside a flyout to close it (taskbar area excluded).
             Box(
-                Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = TaskbarHeight)
+                Modifier.fillMaxSize()
+                    .then(if (atTop) Modifier.statusBarsPadding().padding(top = TaskbarHeight) else Modifier.navigationBarsPadding().padding(bottom = TaskbarHeight))
                     .background(Color.Black.copy(alpha = if (switcherOpen) 0.35f else 0.15f))
                     .pointerInput(Unit) { detectTapGestures { vm.closeStartMenu(); ws.closeSwitcher() } }
             )
         }
         AnimatedVisibility(
             visible = startOpen,
-            enter = fadeIn() + slideInVertically { it / 6 },
-            exit = fadeOut() + slideOutVertically { it / 6 },
-            modifier = Modifier.align(Alignment.BottomStart)
-                .navigationBarsPadding()
-                .padding(start = 8.dp, end = 8.dp, bottom = TaskbarHeight + 8.dp)
-                .imePadding(),
+            enter = flyoutEnter(atTop),
+            exit = flyoutExit(atTop),
+            modifier = Modifier.align(if (atTop) Alignment.TopStart else Alignment.BottomStart).then(flyoutPad).imePadding(),
         ) {
             AppLauncher(
                 apps = apps,
@@ -190,11 +239,9 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
         }
         AnimatedVisibility(
             visible = quickOpen,
-            enter = fadeIn() + slideInVertically { it / 6 },
-            exit = fadeOut() + slideOutVertically { it / 6 },
-            modifier = Modifier.align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(start = 8.dp, end = 8.dp, bottom = TaskbarHeight + 8.dp),
+            enter = flyoutEnter(atTop),
+            exit = flyoutExit(atTop),
+            modifier = Modifier.align(if (atTop) Alignment.TopEnd else Alignment.BottomEnd).then(flyoutPad),
         ) {
             QuickSettingsPanel(
                 tiles = vm.quickSettingTiles,
@@ -204,8 +251,8 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
         }
         AnimatedVisibility(
             visible = switcherOpen,
-            enter = fadeIn() + scaleIn(initialScale = 0.96f),
-            exit = fadeOut() + scaleOut(targetScale = 0.96f),
+            enter = if (settings.animations) fadeIn(nexusTween()) + scaleIn(nexusTween(), initialScale = 0.96f) else EnterTransition.None,
+            exit = if (settings.animations) fadeOut(nexusTween(150)) + scaleOut(nexusTween(150), targetScale = 0.96f) else ExitTransition.None,
             modifier = Modifier.align(Alignment.Center).padding(16.dp),
         ) {
             Switcher(targets = remember(windows, taskbarApps) { ws.switchTargets() }, selected = switcherSelection, onSelect = ws::switchTo)

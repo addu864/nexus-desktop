@@ -50,4 +50,6 @@ dependencies {
     implementation(libs.coil.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)
+    // Real org.json for JVM unit tests (Android's copy is stubbed there).
+    testImplementation(libs.org.json)
 }

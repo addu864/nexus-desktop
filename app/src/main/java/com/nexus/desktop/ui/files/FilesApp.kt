@@ -279,8 +279,9 @@ fun NameInputDialog(title: String, initial: String, validate: (String) -> String
 
 @Composable
 private fun FileGlyph(isDir: Boolean) {
+    val accent = Accent
     Canvas(Modifier.size(22.dp)) {
-        val c = if (isDir) Accent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.7f)
+        val c = if (isDir) accent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.7f)
         val st = Stroke(1.5.dp.toPx())
         if (isDir) {
             drawRoundRect(c, Offset(0f, size.height * 0.22f), Size(size.width, size.height * 0.68f), CornerRadius(3.dp.toPx()), style = st)

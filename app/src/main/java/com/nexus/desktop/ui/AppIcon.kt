@@ -1,5 +1,6 @@
 package com.nexus.desktop.ui
 
+import com.nexus.desktop.ui.theme.LocalNexusSettings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,9 +28,10 @@ fun DesktopIconContent(app: AppEntry, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
-        Image(app.icon, contentDescription = app.label, modifier = Modifier.size(44.dp))
+        val s = LocalNexusSettings.current
+        Image(app.icon, contentDescription = app.label, modifier = Modifier.size(s.iconSize.iconDp.dp))
         Spacer(Modifier.height(4.dp))
-        Text(
+        if (s.showIconLabels) Text(
             app.label,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

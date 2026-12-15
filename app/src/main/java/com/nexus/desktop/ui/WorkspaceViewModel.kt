@@ -166,6 +166,39 @@ class WorkspaceViewModel(application: Application) : AndroidViewModel(applicatio
     }
     fun setOpenAppsInWindow(on: Boolean) = viewModelScope.launch { settingsRepo.update { it.copy(openAppsInWindow = on) } }
 
+    fun updateSettings(f: (NexusSettings) -> NexusSettings) = viewModelScope.launch {
+        settingsRepo.update(f); refreshUsage()
+    }
+    fun resetSettings() = viewModelScope.launch { settingsRepo.reset(); toast("Settings reset") }
+
+    /** Writes the settings JSON to a document the user created with the system picker. */
+    fun exportSettings(uri: android.net.Uri) = viewModelScope.launch {
+        val ok = withContext(Dispatchers.IO) {
+            runCatching {
+                getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use {
+                    it.write(com.nexus.desktop.data.SettingsJson.encode(settings.value).toByteArray())
+                }
+            }.isSuccess
+        }
+        toast(if (ok) "Settings exported" else "Couldn't write that file")
+    }
+
+    fun importSettings(uri: android.net.Uri) = viewModelScope.launch {
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                val text = getApplication<Application>().contentResolver.openInputStream(uri)!!.use { input ->
+                    // Settings files are tiny; refuse anything large.
+                    val bytes = input.readBytes()
+                    require(bytes.size < 64 * 1024) { "That file is too large to be a settings file" }
+                    String(bytes)
+                }
+                com.nexus.desktop.data.SettingsJson.decode(text)
+            }
+        }
+        result.onSuccess { settingsRepo.replace(it); toast("Settings imported") }
+            .onFailure { toast(it.message ?: "Couldn't import that file") }
+    }
+
     fun saveNotes(text: String) = viewModelScope.launch { settingsRepo.setNotes(text) }
 
     fun deviceInfo(): DeviceInfo = SystemInfo.read(getApplication(), _freeform.value, _usageGranted.value)

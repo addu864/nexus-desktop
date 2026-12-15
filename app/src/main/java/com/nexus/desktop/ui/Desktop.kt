@@ -1,5 +1,7 @@
 package com.nexus.desktop.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import com.nexus.desktop.ui.theme.LocalNexusSettings
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -30,8 +32,6 @@ import androidx.compose.ui.zIndex
 import com.nexus.desktop.domain.GridMath
 import kotlin.math.roundToInt
 
-private val CellWidth = 84.dp
-private val CellHeight = 96.dp
 
 /** Desktop shortcut grid: tap to open, long-press for menu, drag to move (snaps to grid). */
 @Composable
@@ -73,8 +73,9 @@ fun DesktopGrid(
                 }
             }
         }
-        val columns = (maxWidth / CellWidth).toInt().coerceAtLeast(1)
-        val rows = (maxHeight / CellHeight).toInt().coerceAtLeast(1)
+        val grid = LocalNexusSettings.current.gridDensity
+        val columns = (maxWidth / grid.cellW.dp).toInt().coerceAtLeast(1)
+        val rows = (maxHeight / grid.cellH.dp).toInt().coerceAtLeast(1)
         LaunchedEffect(columns, rows) { onGridSize(columns, rows) }
 
         // Spread spare space evenly so the grid fills the area.
@@ -155,7 +156,7 @@ private fun DesktopShortcut(
                 )
             }
     ) {
-        DesktopIconContent(item.app, Modifier.size(84.dp, 96.dp))
+        DesktopIconContent(item.app, Modifier.fillMaxSize())
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(text = { Text("Open") }, onClick = { menuOpen = false; actions.launch(item.app) })
             actions.openInWindow?.let { open -> DropdownMenuItem(text = { Text("Open in window") }, onClick = { menuOpen = false; open(item.app) }) }

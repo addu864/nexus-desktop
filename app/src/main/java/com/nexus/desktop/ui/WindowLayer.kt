@@ -53,6 +53,8 @@ import com.nexus.desktop.domain.WindowRules
 import com.nexus.desktop.domain.WindowState
 import com.nexus.desktop.domain.WindowsState
 import com.nexus.desktop.ui.theme.Accent
+import com.nexus.desktop.ui.theme.PanelColor
+import com.nexus.desktop.ui.theme.nexusTween
 
 /** Callbacks a window frame needs. */
 class WindowCallbacks(
@@ -102,8 +104,8 @@ private fun WindowFrame(
     val maximized = win.state == WindowState.Maximized
     var appeared by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { appeared = true }
-    val scale by animateFloatAsState(if (appeared) 1f else 0.94f, label = "open")
-    val alpha by animateFloatAsState(if (appeared) 1f else 0f, label = "fade")
+    val scale by animateFloatAsState(if (appeared) 1f else 0.94f, nexusTween(200), label = "open")
+    val alpha by animateFloatAsState(if (appeared) 1f else 0f, nexusTween(200), label = "fade")
     val current by rememberUpdatedState(win)
     val shape = RoundedCornerShape(if (maximized) 0.dp else 12.dp)
     val frameMod = if (maximized) Modifier.fillMaxSize()
@@ -112,7 +114,7 @@ private fun WindowFrame(
         modifier.then(frameMod)
             .graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }
             .clip(shape)
-            .background(Color(0xF2121418))
+            .background(PanelColor.copy(alpha = (PanelColor.alpha + 0.12f).coerceAtMost(1f)))
             .border(1.dp, if (focused) Accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f), shape)
             // Any touch inside a window focuses it, without consuming the event.
             .pointerInput(win.id) {

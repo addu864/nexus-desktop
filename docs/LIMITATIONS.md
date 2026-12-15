@@ -22,3 +22,5 @@
 | Meta / Alt+Tab shortcuts | Device-dependent | Some devices and OEM skins (e.g. Samsung DeX, Pixel desktop mode, Chromebooks) handle Meta, Meta+key or Alt+Tab themselves before apps see them. Those shortcuts then do the system action instead. Every shortcut also has a touch or mouse route. |
 | Mouse | Basic | Right-click, hover and wheel scrolling work in Compose. Horizontal wheel scrolling of the taskbar and drag-and-drop of files between windows aren't supported. In Files, select items with right-click → Select (Ctrl+click isn't detected). |
 | Edge gestures | Not used | System gesture navigation owns the screen edges, so Nexus's swipe gestures only work on empty desktop space. |
+| Blur | Android 12+ only | `Modifier.blur` uses RenderEffect, which exists from Android 12. On Android 10–11 the blur slider is disabled. Panels use transparency, not live background blur (real-time backdrop blur isn't available to Compose apps without heavy workarounds). |
+| Settings export | Preferences only | The export file has no wallpaper picture (a private file), app lists, notes or folder permissions, since those don't move between devices. |

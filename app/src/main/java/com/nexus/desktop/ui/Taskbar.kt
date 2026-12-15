@@ -1,5 +1,8 @@
 package com.nexus.desktop.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import com.nexus.desktop.domain.ClockRules
+import com.nexus.desktop.ui.theme.LocalNexusSettings
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,10 +78,12 @@ fun Taskbar(
     onSwitcherClick: () -> Unit,
     quickSettingsOpen: Boolean,
     onQuickSettingsClick: () -> Unit,
+    atTop: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.fillMaxWidth().background(TaskbarColor).navigationBarsPadding()
+        modifier.fillMaxWidth().background(TaskbarColor)
+            .then(if (atTop) Modifier.statusBarsPadding() else Modifier.navigationBarsPadding())
             .height(TaskbarHeight).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -117,11 +122,12 @@ private fun StartButton(highlighted: Boolean, onClick: () -> Unit) {
             .semantics { contentDescription = "Start" },
         contentAlignment = Alignment.Center,
     ) {
+        val accent = Accent
         Canvas(Modifier.size(22.dp)) {
             val gap = size.width * 0.1f
             val s = (size.width - gap) / 2
             for (i in 0..1) for (j in 0..1) {
-                drawRoundRect(Accent, Offset(i * (s + gap), j * (s + gap)), Size(s, s), CornerRadius(s * 0.2f))
+                drawRoundRect(accent, Offset(i * (s + gap), j * (s + gap)), Size(s, s), CornerRadius(s * 0.2f))
             }
         }
     }
@@ -267,14 +273,19 @@ private fun BatteryIndicator(state: BatteryState) {
 @Composable
 private fun ClockDate() {
     val context = LocalContext.current
-    val now by produceState(Date()) {
+    val s = LocalNexusSettings.current
+    var now by remember { mutableStateOf(Date()) }
+    val seconds = s.showSeconds
+    LaunchedEffect(seconds) {
         while (true) {
-            value = Date()
-            delay(60_000L - System.currentTimeMillis() % 60_000L)
+            now = Date()
+            delay(ClockRules.delayToNextTick(System.currentTimeMillis(), seconds))
         }
     }
+    val pattern = ClockRules.timePattern(s.clockFormat, DateFormat.is24HourFormat(context), s.showSeconds)
+    val timeFormat = remember(pattern) { java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()) }
     Column(horizontalAlignment = Alignment.End) {
-        Text(DateFormat.getTimeFormat(context).format(now), color = Color.White, fontSize = 13.sp, lineHeight = 15.sp)
+        Text(timeFormat.format(now), color = Color.White, fontSize = 13.sp, lineHeight = 15.sp)
         Text(DateFormat.getDateFormat(context).format(now), color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, lineHeight = 13.sp)
     }
 }
