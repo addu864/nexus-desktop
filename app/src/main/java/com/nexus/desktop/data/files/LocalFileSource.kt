@@ -14,7 +14,7 @@ import java.io.OutputStream
 
 /** Shared storage via java.io.File. Only usable with All files access (or legacy storage on Android 10). */
 class LocalFileSource(private val context: Context) : FileSource {
-    override val key = "local"
+    override val key = KEY
 
     override fun list(dirId: String): List<FileNode> {
         val files = File(dirId).listFiles() ?: throw IOException("Can't read this folder")
@@ -66,6 +66,7 @@ class LocalFileSource(private val context: Context) : FileSource {
     )
 
     companion object {
+        const val KEY = "local"
         fun mimeFor(name: String): String =
             MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
 

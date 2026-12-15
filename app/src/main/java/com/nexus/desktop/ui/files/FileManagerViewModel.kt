@@ -18,6 +18,15 @@ import com.nexus.desktop.domain.ClipMode
 import com.nexus.desktop.domain.FileClipboard
 import com.nexus.desktop.domain.FileNode
 import com.nexus.desktop.domain.FileRules
+import com.nexus.desktop.domain.ExplorerRules
+import com.nexus.desktop.domain.FolderLocation
+import com.nexus.desktop.domain.KnownFolder
+import com.nexus.desktop.domain.KnownFolders
+import com.nexus.desktop.domain.PickedTree
+import com.nexus.desktop.domain.SortKey
+import com.nexus.desktop.domain.SortOrder
+import com.nexus.desktop.domain.ViewMode
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,9 +58,21 @@ data class FilesUiState(
     val message: String? = null,
     val dialog: NameDialog? = null,
     val confirmDelete: List<FileNode>? = null,
+    /** Sidebar folders and where each one really lives (or that it isn't available). */
+    val known: Map<KnownFolder, FolderLocation> = emptyMap(),
+    val activeKnown: KnownFolder? = null,
+    /** Set when a sidebar folder has no access yet: the content area explains how to get it. */
+    val notAvailable: FolderLocation? = null,
+    val sort: SortOrder = SortOrder(),
+    val view: ViewMode = ViewMode.List,
+    val query: String = "",
+    val localRoot: String = "",
 ) {
     val currentDir: String? get() = crumbs.lastOrNull()?.id
-    val visibleEntries: List<FileNode> get() = if (showHidden) entries else entries.filterNot(FileRules::hidden)
+    /** Real paths can be typed into the address bar; picked (SAF) folders only have breadcrumbs. */
+    val addressEditable: Boolean get() = sourceKey == LocalFileSource.KEY
+    val visibleEntries: List<FileNode> get() =
+        ExplorerRules.sort(ExplorerRules.filter(if (showHidden) entries else entries.filterNot(FileRules::hidden), query), sort)
     val selectedNodes: List<FileNode> get() = entries.filter { it.id in selection }
 }
 
@@ -77,7 +98,79 @@ class FileManagerViewModel(application: Application) : AndroidViewModel(applicat
         // Drop folders whose permission was revoked (e.g. app data cleared or folder deleted).
         uris.filterNot { it in held }.forEach { settings.removeFileRoot(it) }
         val roots = withContext(Dispatchers.IO) { uris.filter { it in held }.map { RootEntry(it, labelFor(Uri.parse(it))) } }
-        _state.update { it.copy(roots = roots, allFilesGranted = storage.hasAllFilesAccess()) }
+        val all = storage.hasAllFilesAccess()
+        val root = storage.storageRoot()
+        val picked = roots.mapNotNull { r ->
+            runCatching { PickedTree(r.treeUri, DocumentsContract.getTreeDocumentId(Uri.parse(r.treeUri)), r.label) }.getOrNull()
+        }
+        val known = withContext(Dispatchers.IO) {
+            KnownFolder.entries.associateWith { KnownFolders.resolve(it, all, root, picked) { p -> File(p).isDirectory } }
+        }
+        _state.update { it.copy(roots = roots, allFilesGranted = all, known = known, localRoot = root) }
+    }
+
+    /** Sidebar: open a known folder through whichever real access exists. */
+    fun openKnown(folder: KnownFolder) {
+        val loc = _state.value.known[folder] ?: FolderLocation.NotAvailable(folder)
+        when (loc) {
+            is FolderLocation.Local -> if (!loc.exists) showUnavailable(folder, loc) else {
+                sources[local.key] = local
+                val root = storage.storageRoot()
+                navigate(local.key, ExplorerRules.crumbs(loc.path, root, "This device").map { Crumb(it.first, it.second) }, folder)
+            }
+            is FolderLocation.Saf -> {
+                val src = SafFileSource(getApplication(), Uri.parse(loc.tree.treeUri))
+                sources[src.key] = src
+                val crumbs = mutableListOf(Crumb(src.rootId, loc.tree.label))
+                val rel = loc.docId.removePrefix(loc.tree.treeDocId).trim('/')
+                var acc = loc.tree.treeDocId
+                rel.split('/').filter { it.isNotEmpty() }.forEach { seg ->
+                    acc = if (acc.endsWith(":")) acc + seg else "$acc/$seg"
+                    crumbs += Crumb(acc, seg)
+                }
+                navigate(src.key, crumbs, folder)
+            }
+            is FolderLocation.NotAvailable -> showUnavailable(folder, loc)
+        }
+    }
+
+    private fun showUnavailable(folder: KnownFolder, loc: FolderLocation) = _state.update {
+        it.copy(atHome = false, sourceKey = null, crumbs = emptyList(), entries = emptyList(), selection = emptySet(),
+            activeKnown = folder, notAvailable = loc, loading = false, error = null)
+    }
+
+    /** All files access granted but e.g. Desktop doesn't exist on this phone: create it on request. */
+    fun createKnownFolder(folder: KnownFolder) = viewModelScope.launch {
+        val path = storage.storageRoot().trimEnd('/') + "/" + folder.relPath
+        val ok = withContext(Dispatchers.IO) { runCatching { File(path).mkdirs() || File(path).isDirectory }.getOrDefault(false) }
+        if (!ok) { _state.update { it.copy(error = "Couldn't create " + folder.relPath) }; return@launch }
+        refreshHome().join()
+        openKnown(folder)
+    }
+
+    /** Address bar (real paths only). */
+    fun goToAddress(text: String) {
+        val root = storage.storageRoot()
+        val path = ExplorerRules.parseAddress(text, root)
+        if (path == null || !storage.hasAllFilesAccess()) { _state.update { it.copy(error = "Type a folder inside internal storage, e.g. Download/Music") }; return }
+        if (!File(path).isDirectory) { _state.update { it.copy(error = "Folder not found: " + path) }; return }
+        sources[local.key] = local
+        navigate(local.key, ExplorerRules.crumbs(path, root, "This device").map { Crumb(it.first, it.second) })
+    }
+
+    fun setSort(key: SortKey) = _state.update { s -> s.copy(sort = if (s.sort.key == key) s.sort.copy(descending = !s.sort.descending) else SortOrder(key)) }
+    fun setDescending(d: Boolean) = _state.update { it.copy(sort = it.sort.copy(descending = d)) }
+    fun setView(v: ViewMode) = _state.update { it.copy(view = v) }
+    fun setQuery(q: String) = _state.update { it.copy(query = q, selection = emptySet()) }
+    fun selectOnly(node: FileNode) = _state.update { it.copy(selection = setOf(node.id)) }
+
+    fun requestNewTextFile() { if (!_state.value.atHome && _state.value.sourceKey != null) _state.update { it.copy(dialog = NameDialog.NewTextFile) } }
+    fun createTextFile(name: String) {
+        val s = _state.value
+        val src = sources[s.sourceKey ?: return] ?: return
+        val dir = s.currentDir ?: return
+        val n = name.trim().let { if (it.contains('.')) it else "$it.txt" }
+        runOp { src.createFile(dir, n, "text/plain") }
     }
 
     private fun labelFor(tree: Uri): String = runCatching {
@@ -109,18 +202,19 @@ class FileManagerViewModel(application: Application) : AndroidViewModel(applicat
     fun openRoot(root: RootEntry) {
         val src = SafFileSource(getApplication(), Uri.parse(root.treeUri))
         sources[src.key] = src
-        navigate(src.key, listOf(Crumb(src.rootId, root.label)))
+        val known = runCatching { KnownFolders.knownFor(DocumentsContract.getTreeDocumentId(Uri.parse(root.treeUri))) }.getOrNull()
+        navigate(src.key, listOf(Crumb(src.rootId, root.label)), known)
     }
 
     fun openAllFiles() {
         if (!storage.hasAllFilesAccess()) { refreshHome(); return }
         sources[local.key] = local
-        navigate(local.key, listOf(Crumb(storage.storageRoot(), "Internal storage")))
+        navigate(local.key, listOf(Crumb(storage.storageRoot(), "This device")), null)
     }
 
     fun requestAllFilesAccess(): Boolean = storage.openAllFilesSettings()
 
-    fun goHome() { _state.update { it.copy(atHome = true, sourceKey = null, crumbs = emptyList(), entries = emptyList(), selection = emptySet(), error = null) }; refreshHome() }
+    fun goHome() { _state.update { it.copy(atHome = true, sourceKey = null, crumbs = emptyList(), entries = emptyList(), selection = emptySet(), error = null, activeKnown = null, notAvailable = null, query = "") }; refreshHome() }
 
     fun openDir(node: FileNode) {
         val s = _state.value
@@ -129,20 +223,20 @@ class FileManagerViewModel(application: Application) : AndroidViewModel(applicat
 
     fun up() {
         val s = _state.value
-        if (s.crumbs.size <= 1) goHome() else navigate(s.sourceKey!!, s.crumbs.dropLast(1))
+        if (s.crumbs.size <= 1 || s.sourceKey == null) goHome() else navigate(s.sourceKey, s.crumbs.dropLast(1), s.activeKnown)
     }
 
     fun goToCrumb(index: Int) {
         val s = _state.value
-        navigate(s.sourceKey ?: return, s.crumbs.take(index + 1))
+        navigate(s.sourceKey ?: return, s.crumbs.take(index + 1), s.activeKnown)
     }
 
     fun toggleHidden() = _state.update { it.copy(showHidden = !it.showHidden) }
 
-    fun reload() { val s = _state.value; if (!s.atHome && s.sourceKey != null) navigate(s.sourceKey, s.crumbs) }
+    fun reload() { val s = _state.value; if (!s.atHome && s.sourceKey != null) navigate(s.sourceKey, s.crumbs, s.activeKnown) else refreshHome() }
 
-    private fun navigate(key: String, crumbs: List<Crumb>) {
-        _state.update { it.copy(atHome = false, sourceKey = key, crumbs = crumbs, loading = true, error = null, selection = emptySet()) }
+    private fun navigate(key: String, crumbs: List<Crumb>, known: KnownFolder? = _state.value.activeKnown.takeIf { _state.value.sourceKey == key }) {
+        _state.update { it.copy(atHome = false, sourceKey = key, crumbs = crumbs, loading = true, error = null, selection = emptySet(), activeKnown = known, notAvailable = null, query = if (it.crumbs == crumbs) it.query else "") }
         val src = sources[key] ?: return
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { src.list(crumbs.last().id) } }
