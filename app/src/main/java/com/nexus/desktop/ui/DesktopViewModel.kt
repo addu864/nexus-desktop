@@ -16,6 +16,10 @@ import com.nexus.desktop.domain.WallpaperChoice
 import com.nexus.desktop.data.batteryFlow
 import android.provider.Settings
 import com.nexus.desktop.data.MediaInfo
+import com.nexus.desktop.data.LocalProfile
+import com.nexus.desktop.domain.History
+import com.nexus.desktop.domain.RecentItem
+import com.nexus.desktop.domain.RecentKind
 import com.nexus.desktop.domain.TrayState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
@@ -124,6 +128,58 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
     fun requestWriteSettings() = openSystemSettings(listOf(Settings.ACTION_MANAGE_WRITE_SETTINGS), withPackage = true)
     fun requestNotificationAccess() = openSystemSettings(listOf(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 
+    private val userData = nexus.userData
+
+    /** Nexus's own history (Start > Recommended). */
+    val recent: StateFlow<List<RecentItem>> = combine(userData.recent, appRepo.apps) { r, a ->
+        if (a.isEmpty()) r else History.prune(r, a.map { it.component }.toSet())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val profile: StateFlow<LocalProfile> = userData.profile.stateIn(viewModelScope, SharingStarted.Eagerly, LocalProfile())
+
+    fun recordNexusApp(kind: com.nexus.desktop.domain.WindowKind) = viewModelScope.launch { userData.record(RecentKind.NexusApp, kind.name, kind.title) }
+    fun removeRecent(r: RecentItem) = viewModelScope.launch { userData.forget(r.kind, r.id) }
+    fun clearHistory() = viewModelScope.launch { userData.clearHistory(); toast("Nexus history cleared") }
+    fun setProfileName(name: String) = viewModelScope.launch { userData.setName(name) }
+    fun setAvatar(uri: Uri) = viewModelScope.launch { if (!userData.setAvatar(uri)) toast("Couldn't read that image") }
+    fun removeAvatar() = viewModelScope.launch { userData.removeAvatar() }
+
+    /** Opens a recent app or file. Nexus windows are opened by the caller. */
+    fun openRecent(r: RecentItem) {
+        when (r.kind) {
+            RecentKind.App -> apps.value.firstOrNull { it.component == r.id }?.let { launch(it) } ?: toast(r.title + " isn't installed")
+            RecentKind.File -> {
+                _startMenuOpen.value = false
+                val ctx = getApplication<Application>()
+                try {
+                    val uri = Uri.parse(r.id)
+                    val view = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                        .setDataAndType(uri, com.nexus.desktop.data.files.LocalFileSource.mimeFor(r.title))
+                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    ctx.startActivity(android.content.Intent.createChooser(view, r.title)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    viewModelScope.launch { userData.record(RecentKind.File, r.id, r.title, r.detail) }
+                } catch (e: Exception) {
+                    toast(r.title + " is no longer available")
+                    removeRecent(r)
+                }
+            }
+            RecentKind.NexusApp -> Unit
+        }
+    }
+
+    /** Power menu: restarts the Nexus process (no system power action is faked). */
+    fun restartNexus() {
+        val ctx = getApplication<Application>()
+        val i = android.content.Intent(ctx, com.nexus.desktop.MainActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        ctx.startActivity(i)
+        Runtime.getRuntime().exit(0)
+    }
+
+    fun chooseHomeApp() = openSystemSettings(listOf(Settings.ACTION_HOME_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+    fun powerSettings() = openSystemSettings(listOf(android.content.Intent.ACTION_POWER_USAGE_SUMMARY, Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS))
+
     private val _calendarOpen = MutableStateFlow(false)
     val calendarOpen: StateFlow<Boolean> = _calendarOpen.asStateFlow()
     fun toggleCalendar() { val v = !_calendarOpen.value; closeStartMenu(); _calendarOpen.value = v }
@@ -175,6 +231,7 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
     fun launch(app: AppEntry) {
         _startMenuOpen.value = false
         if (!nexus.launchController.launch(app)) toast("Couldn't open " + app.label)
+        else viewModelScope.launch { userData.record(RecentKind.App, app.component, app.label) }
     }
 
     /** Opens a real app in a freeform window (only offered when the device supports it). */

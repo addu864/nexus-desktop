@@ -95,6 +95,9 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     val systemBrightness by vm.systemBrightness.collectAsStateWithLifecycle()
     val windowBrightness by vm.windowBrightness.collectAsStateWithLifecycle()
     val calendarOpen by vm.calendarOpen.collectAsStateWithLifecycle()
+    val recent by vm.recent.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    val searchFocus by vm.searchFocus.collectAsStateWithLifecycle()
     val dark = isDarkTheme(settings)
     val backdrop = remember { Backdrop() }
     backdrop.wallpaper = wallpaper
@@ -121,7 +124,22 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
         WindowCallbacks(ws::focus, ws::close, ws::minimize, ws::toggleMaximize, ws::move, ws::resize)
     }
     val taskbarWindowActions = remember(ws) { TaskbarWindowActions(ws::taskbarWindowClick, ws::minimize, ws::toggleMaximize, ws::close) }
-    val openNexusApp: (WindowKind) -> Unit = { vm.closeStartMenu(); ws.openWindow(it) }
+    val openNexusApp: (WindowKind) -> Unit = { vm.closeStartMenu(); ws.openWindow(it); vm.recordNexusApp(it) }
+    val startCallbacks = remember(vm, ws) {
+        StartCallbacks(
+            openNexusApp = { vm.closeStartMenu(); ws.openWindow(it); vm.recordNexusApp(it) },
+            openSettingsPage = { vm.closeStartMenu(); ws.openSettings(it) },
+            openRecent = { r ->
+                if (r.kind == com.nexus.desktop.domain.RecentKind.NexusApp) {
+                    runCatching { WindowKind.valueOf(r.id) }.getOrNull()?.let { vm.closeStartMenu(); ws.openWindow(it); vm.recordNexusApp(it) }
+                } else vm.openRecent(r)
+            },
+            removeRecent = { vm.removeRecent(it) },
+            restartNexus = vm::restartNexus,
+            chooseHomeApp = { vm.chooseHomeApp() },
+            powerSettings = { vm.powerSettings() },
+        )
+    }
 
     // A home screen has nothing to go back to: Back closes panels, then the focused window.
     BackHandler(enabled = true) {
@@ -260,17 +278,22 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
             visible = startOpen,
             enter = flyoutEnter(atTop),
             exit = flyoutExit(atTop),
-            modifier = Modifier.align(if (atTop) Alignment.TopStart else Alignment.BottomStart).then(flyoutPad).imePadding(),
+            modifier = Modifier.align(
+                if (settings.taskbarAlignment == com.nexus.desktop.domain.TaskbarAlignment.Center) (if (atTop) Alignment.TopCenter else Alignment.BottomCenter)
+                else (if (atTop) Alignment.TopStart else Alignment.BottomStart),
+            ).then(flyoutPad).imePadding(),
         ) {
-            AppLauncher(
+            StartMenu(
                 apps = apps,
                 loaded = appsLoaded,
                 pinned = pinnedComponents,
                 favourites = favouriteApps,
                 favouriteActions = favouriteActions,
                 actions = actions,
-                onWallpaper = vm::openWallpaperPicker,
-                onOpenNexusApp = openNexusApp,
+                recent = recent,
+                profile = profile,
+                focusSearch = searchFocus,
+                cb = startCallbacks,
             )
         }
         AnimatedVisibility(

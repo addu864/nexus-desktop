@@ -5,10 +5,10 @@ package com.nexus.desktop.domain
  * Nexus Desktop. Other Android apps can never be put inside these windows.
  */
 enum class WindowKind(val title: String, val singleInstance: Boolean, val defaultW: Float, val defaultH: Float) {
-    Files("Files", true, 460f, 480f),
+    Files("File Explorer", true, 560f, 480f),
     Notes("Notes", true, 360f, 320f),
     SystemInfo("System info", true, 360f, 420f),
-    Settings("Settings", true, 420f, 480f),
+    Settings("Settings", true, 680f, 500f),
     Shortcuts("Keyboard shortcuts", true, 420f, 460f),
 }
 

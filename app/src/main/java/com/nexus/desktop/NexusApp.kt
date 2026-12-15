@@ -5,6 +5,7 @@ import com.nexus.desktop.data.AppRepository
 import com.nexus.desktop.data.DesktopRepository
 import com.nexus.desktop.data.LaunchController
 import com.nexus.desktop.data.SettingsRepository
+import com.nexus.desktop.data.LocalUserData
 import com.nexus.desktop.data.SystemMonitor
 import com.nexus.desktop.data.SystemPanels
 import com.nexus.desktop.data.UsageAccess
@@ -28,6 +29,8 @@ class NexusApp : Application() {
         private set
     lateinit var systemMonitor: SystemMonitor
         private set
+    lateinit var userData: LocalUserData
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -39,5 +42,6 @@ class NexusApp : Application() {
         windowSupport = WindowSupport(this)
         launchController = LaunchController(appRepository, windowSupport, settingsRepository)
         systemMonitor = SystemMonitor(this)
+        userData = LocalUserData(this)
     }
 }

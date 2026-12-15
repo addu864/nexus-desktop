@@ -239,6 +239,8 @@ class FileManagerViewModel(application: Application) : AndroidViewModel(applicat
             val mime = node.mime ?: LocalFileSource.mimeFor(node.name)
             val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             ctx.startActivity(Intent.createChooser(view, node.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            val where = _state.value.crumbs.joinToString(" › ") { it.name }
+            viewModelScope.launch { app.userData.record(com.nexus.desktop.domain.RecentKind.File, uri.toString(), node.name, where) }
         } catch (e: ActivityNotFoundException) {
             _state.update { it.copy(error = "No app on this device can open " + node.name) }
         } catch (e: Exception) {

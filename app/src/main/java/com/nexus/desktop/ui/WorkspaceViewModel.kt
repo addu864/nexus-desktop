@@ -105,6 +105,12 @@ class WorkspaceViewModel(application: Application, private val savedState: Saved
         area = a
         _windows.value = WindowRules.fit(_windows.value, a)
     }
+    private val _settingsPage = MutableStateFlow(com.nexus.desktop.domain.SettingsPage.System)
+    /** Page shown by the Settings window (left navigation). */
+    val settingsPage: StateFlow<com.nexus.desktop.domain.SettingsPage> = _settingsPage.asStateFlow()
+    fun showSettingsPage(page: com.nexus.desktop.domain.SettingsPage) { _settingsPage.value = page }
+    fun openSettings(page: com.nexus.desktop.domain.SettingsPage) { _settingsPage.value = page; openWindow(WindowKind.Settings) }
+
     fun openWindow(kind: WindowKind) { _switcherOpen.value = false; _windows.value = WindowRules.open(_windows.value, kind, area) }
     fun focus(id: Int) { _windows.value = WindowRules.focus(_windows.value, id) }
     fun close(id: Int) { _windows.value = WindowRules.close(_windows.value, id) }

@@ -24,16 +24,16 @@ class DesktopFlowsTest {
 
     private fun openFromStart(title: String) {
         rule.onNodeWithContentDescription("Start").performClick()
-        rule.onNodeWithText("Search apps").performTextInput(title)
-        rule.onNode(hasText(title) and !hasSetTextAction()).performClick()
+        rule.onNodeWithText("Search apps", substring = true).performTextInput(title)
+        rule.onAllNodes(hasText(title) and !hasSetTextAction())[0].performClick()
         rule.waitForIdle()
     }
 
     @Test fun startMenuOpensAndSearches() {
         rule.onNodeWithContentDescription("Start").performClick()
-        rule.onNodeWithText("Search apps").assertExists()
-        rule.onNodeWithText("Search apps").performTextInput("Files")
-        rule.onNode(hasText("Files") and !hasSetTextAction()).assertExists()
+        rule.onNodeWithText("Search apps", substring = true).assertExists()
+        rule.onNodeWithText("Search apps", substring = true).performTextInput("Files")
+        rule.onNode(hasText("File Explorer") and !hasSetTextAction()).assertExists()
     }
 
     @Test fun openMinimizeRestoreAndCloseWindow() {
