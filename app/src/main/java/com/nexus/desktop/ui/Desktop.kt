@@ -84,7 +84,7 @@ fun DesktopGrid(
                     desktopMenu.forEach { e ->
                         DropdownMenuItem(
                             text = { Text(e.label) },
-                            leadingIcon = e.icon?.let { ic -> { FIcon(ic, null, size = 16.dp) } },
+                            leadingIcon = { if (e.icon != null) FIcon(e.icon, null, size = 16.dp) else androidx.compose.foundation.layout.Spacer(Modifier.size(16.dp)) },
                             trailingIcon = if (e.checked) ({ FIcon(com.nexus.desktop.ui.theme.FluentIcons.Checkmark, null, size = 14.dp, tint = Nx.accent) }) else null,
                             onClick = { menuAt = null; e.action() },
                         )
