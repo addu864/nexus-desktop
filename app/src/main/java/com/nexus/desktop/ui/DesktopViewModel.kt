@@ -10,6 +10,7 @@ import com.nexus.desktop.data.AppEntry
 import com.nexus.desktop.data.BatteryState
 import com.nexus.desktop.data.DesktopRepository
 import com.nexus.desktop.domain.Shortcut
+import com.nexus.desktop.domain.Favourites
 import com.nexus.desktop.domain.QuickSetting
 import com.nexus.desktop.domain.WallpaperChoice
 import com.nexus.desktop.data.batteryFlow
@@ -52,6 +53,17 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
         val byComponent = a.associateBy { it.component }
         p.mapNotNull { byComponent[it] }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val favouriteComponents: StateFlow<List<String>> =
+        desktop.favourites.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val favouriteApps: StateFlow<List<AppEntry>> = combine(desktop.favourites, appRepo.apps) { f, a ->
+        Favourites.resolve(f, a) { it.component }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun addFavourite(app: AppEntry) = viewModelScope.launch { desktop.addFavourite(app.component) }
+    fun removeFavourite(app: AppEntry) = viewModelScope.launch { desktop.removeFavourite(app.component) }
+    fun moveFavourite(app: AppEntry, delta: Int) = viewModelScope.launch { desktop.moveFavourite(app.component, delta) }
 
     val battery: StateFlow<BatteryState?> =
         batteryFlow(application).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

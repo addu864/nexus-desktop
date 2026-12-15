@@ -1,5 +1,6 @@
 package com.nexus.desktop.data
 
+import com.nexus.desktop.domain.Favourites
 import com.nexus.desktop.domain.GridMath
 import com.nexus.desktop.domain.Shortcut
 import com.nexus.desktop.domain.WallpaperChoice
@@ -25,6 +26,8 @@ class DesktopRepository(private val context: Context) {
         store.data.map { LayoutCodec.decodeShortcuts(it[KEY_SHORTCUTS]) }.distinctUntilChanged()
     val pinned: Flow<List<String>> =
         store.data.map { LayoutCodec.decodeList(it[KEY_PINNED]) }.distinctUntilChanged()
+    val favourites: Flow<List<String>> =
+        store.data.map { LayoutCodec.decodeList(it[KEY_FAVOURITES]) }.distinctUntilChanged()
     val wallpaper: Flow<WallpaperChoice> =
         store.data.map { WallpaperChoice.decode(it[KEY_WALLPAPER]) }.distinctUntilChanged()
 
@@ -67,6 +70,14 @@ class DesktopRepository(private val context: Context) {
         prefs[KEY_PINNED] = LayoutCodec.encodeList(LayoutCodec.decodeList(prefs[KEY_PINNED]) - component)
     }
 
+    suspend fun addFavourite(component: String) = editFavourites { Favourites.add(it, component) }
+    suspend fun removeFavourite(component: String) = editFavourites { Favourites.remove(it, component) }
+    suspend fun moveFavourite(component: String, delta: Int) = editFavourites { Favourites.move(it, component, delta) }
+
+    private suspend fun editFavourites(f: (List<String>) -> List<String>) = store.edit { prefs ->
+        prefs[KEY_FAVOURITES] = LayoutCodec.encodeList(f(LayoutCodec.decodeList(prefs[KEY_FAVOURITES])))
+    }
+
     /** Drops shortcuts and pins belonging to an uninstalled package. */
     suspend fun removePackage(packageName: String) = store.edit { prefs ->
         val prefix = "$packageName/"
@@ -74,6 +85,8 @@ class DesktopRepository(private val context: Context) {
             LayoutCodec.decodeShortcuts(prefs[KEY_SHORTCUTS]).filterNot { it.component.startsWith(prefix) })
         prefs[KEY_PINNED] = LayoutCodec.encodeList(
             LayoutCodec.decodeList(prefs[KEY_PINNED]).filterNot { it.startsWith(prefix) })
+        prefs[KEY_FAVOURITES] = LayoutCodec.encodeList(
+            LayoutCodec.decodeList(prefs[KEY_FAVOURITES]).filterNot { it.startsWith(prefix) })
     }
 
     suspend fun setPresetWallpaper(index: Int) {
@@ -111,5 +124,6 @@ class DesktopRepository(private val context: Context) {
         val KEY_SHORTCUTS = stringPreferencesKey("desktop_shortcuts")
         val KEY_PINNED = stringPreferencesKey("taskbar_pinned")
         val KEY_WALLPAPER = stringPreferencesKey("wallpaper")
+        val KEY_FAVOURITES = stringPreferencesKey("start_favourites")
     }
 }

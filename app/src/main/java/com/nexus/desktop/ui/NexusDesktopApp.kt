@@ -41,6 +41,8 @@ fun NexusDesktopApp(vm: DesktopViewModel) {
     val battery by vm.battery.collectAsStateWithLifecycle()
     val startOpen by vm.startMenuOpen.collectAsStateWithLifecycle()
     val pickerOpen by vm.wallpaperPickerOpen.collectAsStateWithLifecycle()
+    val favouriteApps by vm.favouriteApps.collectAsStateWithLifecycle()
+    val favouriteActions = remember(vm) { FavouriteActions(add = { vm.addFavourite(it) }, remove = { vm.removeFavourite(it) }, move = { app, d -> vm.moveFavourite(app, d) }) }
     val quickOpen by vm.quickSettingsOpen.collectAsStateWithLifecycle()
 
     val actions = remember(vm) {
@@ -104,6 +106,8 @@ fun NexusDesktopApp(vm: DesktopViewModel) {
                 apps = apps,
                 loaded = appsLoaded,
                 pinned = pinnedComponents,
+                favourites = favouriteApps,
+                favouriteActions = favouriteActions,
                 actions = actions,
                 onWallpaper = vm::openWallpaperPicker,
             )

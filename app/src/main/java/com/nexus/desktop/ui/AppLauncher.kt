@@ -1,6 +1,5 @@
 package com.nexus.desktop.ui
 
-import com.nexus.desktop.domain.AppSearch
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
@@ -19,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -40,14 +40,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.desktop.data.AppEntry
+import com.nexus.desktop.domain.AppSearch
+import com.nexus.desktop.ui.theme.Accent
 import com.nexus.desktop.ui.theme.PanelColor
 
-/** Start menu: searchable alphabetical list of launchable apps. */
+/** Favourites-related callbacks for the start menu. */
+class FavouriteActions(
+    val add: (AppEntry) -> Unit,
+    val remove: (AppEntry) -> Unit,
+    val move: (AppEntry, Int) -> Unit,
+)
+
+/** Start menu: favourites (ordered, persisted) on top, then a searchable alphabetical list. */
 @Composable
 fun AppLauncher(
     apps: List<AppEntry>,
     loaded: Boolean,
     pinned: List<String>,
+    favourites: List<AppEntry>,
+    favouriteActions: FavouriteActions,
     actions: AppActions,
     onWallpaper: () -> Unit,
     modifier: Modifier = Modifier,
@@ -56,6 +67,8 @@ fun AppLauncher(
     val filtered = remember(apps, query) {
         AppSearch.filter(apps, query, label = { it.label }, packageName = { it.packageName })
     }
+    val favSet = remember(favourites) { favourites.map { it.component }.toSet() }
+    val showFavourites = query.isBlank() && favourites.isNotEmpty()
     Surface(
         modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = 560.dp),
         shape = RoundedCornerShape(16.dp),
@@ -77,8 +90,18 @@ fun AppLauncher(
                 filtered.isEmpty() -> Hint(if (apps.isEmpty()) "No launchable apps found" else "No apps match \"$query\"")
             }
             LazyColumn(Modifier.weight(1f, fill = false)) {
+                if (showFavourites) {
+                    item(key = "h_fav") { SectionHeader("Favourites") }
+                    items(favourites, key = { "fav_" + it.component }) { app ->
+                        LauncherRow(app, isPinned = app.component in pinned, isFavourite = true, actions = actions,
+                            favouriteActions = favouriteActions,
+                            canMoveUp = app != favourites.first(), canMoveDown = app != favourites.last())
+                    }
+                    item(key = "h_all") { SectionHeader("All apps") }
+                }
                 items(filtered, key = { it.component }) { app ->
-                    LauncherRow(app, isPinned = app.component in pinned, actions = actions)
+                    LauncherRow(app, isPinned = app.component in pinned, isFavourite = app.component in favSet,
+                        actions = actions, favouriteActions = favouriteActions)
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Color.White.copy(alpha = 0.12f))
@@ -92,13 +115,27 @@ fun AppLauncher(
 }
 
 @Composable
+private fun SectionHeader(text: String) {
+    Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.5f),
+        modifier = Modifier.padding(start = 8.dp, top = 10.dp, bottom = 4.dp))
+}
+
+@Composable
 private fun Hint(text: String) {
     Text(text, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(12.dp))
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LauncherRow(app: AppEntry, isPinned: Boolean, actions: AppActions) {
+private fun LauncherRow(
+    app: AppEntry,
+    isPinned: Boolean,
+    isFavourite: Boolean,
+    actions: AppActions,
+    favouriteActions: FavouriteActions,
+    canMoveUp: Boolean? = null,
+    canMoveDown: Boolean? = null,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     Box {
         Row(
@@ -109,9 +146,18 @@ private fun LauncherRow(app: AppEntry, isPinned: Boolean, actions: AppActions) {
         ) {
             Image(app.icon, contentDescription = null, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(12.dp))
-            Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White)
+            Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White, modifier = Modifier.weight(1f))
+            if (isFavourite && canMoveUp == null) {
+                Icon(Icons.Filled.Star, contentDescription = "Favourite", tint = Accent.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
+            }
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            if (canMoveUp == true) DropdownMenuItem(text = { Text("Move up") }, onClick = { menuOpen = false; favouriteActions.move(app, -1) })
+            if (canMoveDown == true) DropdownMenuItem(text = { Text("Move down") }, onClick = { menuOpen = false; favouriteActions.move(app, 1) })
+            DropdownMenuItem(
+                text = { Text(if (isFavourite) "Remove from favourites" else "Add to favourites") },
+                onClick = { menuOpen = false; if (isFavourite) favouriteActions.remove(app) else favouriteActions.add(app) },
+            )
             DropdownMenuItem(text = { Text("Add to desktop") }, onClick = { menuOpen = false; actions.addToDesktop(app) })
             DropdownMenuItem(
                 text = { Text(if (isPinned) "Unpin from taskbar" else "Pin to taskbar") },
