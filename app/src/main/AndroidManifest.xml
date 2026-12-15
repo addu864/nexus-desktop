@@ -25,7 +25,6 @@
             android:stateNotNeeded="true"
             android:clearTaskOnLaunch="true"
             android:resizeableActivity="true"
-            android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation">
             <!-- Home screen role -->
