@@ -1,0 +1,112 @@
+package com.nexus.desktop.data
+
+import android.content.Context
+import android.net.Uri
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private val Context.desktopStore by preferencesDataStore(name = "nexus_desktop")
+
+/** Persists desktop shortcuts, taskbar pins and wallpaper choice (Preferences DataStore). */
+class DesktopRepository(private val context: Context) {
+    private val store = context.desktopStore
+
+    val shortcuts: Flow<List<Shortcut>> =
+        store.data.map { LayoutCodec.decodeShortcuts(it[KEY_SHORTCUTS]) }.distinctUntilChanged()
+    val pinned: Flow<List<String>> =
+        store.data.map { LayoutCodec.decodeList(it[KEY_PINNED]) }.distinctUntilChanged()
+    val wallpaper: Flow<WallpaperChoice> =
+        store.data.map { WallpaperChoice.decode(it[KEY_WALLPAPER]) }.distinctUntilChanged()
+
+    /** @return false if already present or the grid is full. */
+    suspend fun addShortcut(component: String, columns: Int, rows: Int): AddResult {
+        var result = AddResult.Full
+        store.edit { prefs ->
+            val list = LayoutCodec.decodeShortcuts(prefs[KEY_SHORTCUTS])
+            if (list.any { it.component == component }) {
+                result = AddResult.AlreadyPresent; return@edit
+            }
+            val shown = GridMath.resolveForDisplay(list, columns, rows)
+            val cell = GridMath.firstFreeCell(shown.map { it.col to it.row }.toSet(), columns, rows)
+                ?: return@edit
+            prefs[KEY_SHORTCUTS] = LayoutCodec.encodeShortcuts(list + Shortcut(component, cell.first, cell.second))
+            result = AddResult.Added
+        }
+        return result
+    }
+
+    suspend fun removeShortcut(component: String) = store.edit { prefs ->
+        val list = LayoutCodec.decodeShortcuts(prefs[KEY_SHORTCUTS])
+        prefs[KEY_SHORTCUTS] = LayoutCodec.encodeShortcuts(list.filterNot { it.component == component })
+    }
+
+    /** Moves within the currently displayed layout so on-screen positions are what gets saved. */
+    suspend fun moveShortcut(component: String, col: Int, row: Int, columns: Int, rows: Int) = store.edit { prefs ->
+        val list = LayoutCodec.decodeShortcuts(prefs[KEY_SHORTCUTS])
+        val shown = GridMath.resolveForDisplay(list, columns, rows)
+        val hidden = list.filter { h -> shown.none { it.component == h.component } }
+        prefs[KEY_SHORTCUTS] = LayoutCodec.encodeShortcuts(GridMath.move(shown, component, col, row) + hidden)
+    }
+
+    suspend fun pin(component: String) = store.edit { prefs ->
+        val list = LayoutCodec.decodeList(prefs[KEY_PINNED])
+        if (component !in list) prefs[KEY_PINNED] = LayoutCodec.encodeList(list + component)
+    }
+
+    suspend fun unpin(component: String) = store.edit { prefs ->
+        prefs[KEY_PINNED] = LayoutCodec.encodeList(LayoutCodec.decodeList(prefs[KEY_PINNED]) - component)
+    }
+
+    /** Drops shortcuts and pins belonging to an uninstalled package. */
+    suspend fun removePackage(packageName: String) = store.edit { prefs ->
+        val prefix = "$packageName/"
+        prefs[KEY_SHORTCUTS] = LayoutCodec.encodeShortcuts(
+            LayoutCodec.decodeShortcuts(prefs[KEY_SHORTCUTS]).filterNot { it.component.startsWith(prefix) })
+        prefs[KEY_PINNED] = LayoutCodec.encodeList(
+            LayoutCodec.decodeList(prefs[KEY_PINNED]).filterNot { it.startsWith(prefix) })
+    }
+
+    suspend fun setPresetWallpaper(index: Int) {
+        store.edit { it[KEY_WALLPAPER] = WallpaperChoice.encode(WallpaperChoice.Preset(index)) }
+        deleteImagesExcept(null)
+    }
+
+    /**
+     * Copies a photo-picker image into private storage, so the wallpaper survives the
+     * temporary URI grant expiring and needs no storage permission.
+     */
+    suspend fun setImageWallpaper(uri: Uri): Boolean {
+        val target = withContext(Dispatchers.IO) {
+            runCatching {
+                val dir = File(context.filesDir, "wallpapers").apply { mkdirs() }
+                val file = File(dir, "wallpaper_" + System.currentTimeMillis())
+                context.contentResolver.openInputStream(uri)!!.use { input ->
+                    file.outputStream().use { input.copyTo(it) }
+                }
+                file
+            }.getOrNull()
+        } ?: return false
+        store.edit { it[KEY_WALLPAPER] = WallpaperChoice.encode(WallpaperChoice.Image(target.absolutePath)) }
+        deleteImagesExcept(target)
+        return true
+    }
+
+    private suspend fun deleteImagesExcept(keep: File?) = withContext(Dispatchers.IO) {
+        File(context.filesDir, "wallpapers").listFiles()?.forEach { if (it != keep) it.delete() }
+    }
+
+    enum class AddResult { Added, AlreadyPresent, Full }
+
+    private companion object {
+        val KEY_SHORTCUTS = stringPreferencesKey("desktop_shortcuts")
+        val KEY_PINNED = stringPreferencesKey("taskbar_pinned")
+        val KEY_WALLPAPER = stringPreferencesKey("wallpaper")
+    }
+}
