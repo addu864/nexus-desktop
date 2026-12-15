@@ -48,6 +48,20 @@ class DesktopRepository(private val context: Context) {
         return result
     }
 
+    /** Refresh: re-reads the saved layout and stores it as displayed on the current grid (resolving overlaps). */
+    suspend fun reload(columns: Int, rows: Int) = store.edit { prefs ->
+        val list = LayoutCodec.decodeShortcuts(prefs[KEY_SHORTCUTS])
+        if (columns <= 0 || rows <= 0 || list.isEmpty()) return@edit
+        val shown = GridMath.resolveForDisplay(list, columns, rows)
+        val hidden = list.filter { h -> shown.none { it.component == h.component } }
+        prefs[KEY_SHORTCUTS] = LayoutCodec.encodeShortcuts(shown + hidden)
+    }
+
+    suspend fun sortByName(label: (String) -> String, columns: Int, rows: Int) = store.edit { prefs ->
+        val list = LayoutCodec.decodeShortcuts(prefs[KEY_SHORTCUTS])
+        prefs[KEY_SHORTCUTS] = LayoutCodec.encodeShortcuts(GridMath.sortByName(list, label, columns, rows))
+    }
+
     suspend fun removeShortcut(component: String) = store.edit { prefs ->
         val list = LayoutCodec.decodeShortcuts(prefs[KEY_SHORTCUTS])
         prefs[KEY_SHORTCUTS] = LayoutCodec.encodeShortcuts(list.filterNot { it.component == component })

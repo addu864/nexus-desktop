@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import com.nexus.desktop.ui.theme.isDarkTheme
+import com.nexus.desktop.ui.theme.FluentIcons
 import com.nexus.desktop.ui.theme.nexusTween
 import com.nexus.desktop.ui.theme.flyoutExit
 import com.nexus.desktop.ui.theme.flyoutEnter
@@ -100,6 +101,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     val searchFocus by vm.searchFocus.collectAsStateWithLifecycle()
     val taskViewOpen by ws.taskViewOpen.collectAsStateWithLifecycle()
     val settingsPage by ws.settingsPage.collectAsStateWithLifecycle()
+    val refreshKey by vm.refreshKey.collectAsStateWithLifecycle()
     val notificationAccess by vm.notificationAccess.collectAsStateWithLifecycle()
     val dark = isDarkTheme(settings)
     val backdrop = remember { Backdrop() }
@@ -255,12 +257,20 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
                     onGridSize = vm::onGridSize,
                     onEmptyTap = { vm.closeStartMenu(); ws.closeSwitcher(); revealed = false },
                     desktopMenu = listOf(
-                        "Change wallpaper…" to vm::openWallpaperPicker,
-                        "Open Files" to { ws.openWindow(WindowKind.Files) },
-                        "Settings" to { ws.openWindow(WindowKind.Settings) },
-                        "Show desktop" to ws::showDesktop,
-                        "Keyboard shortcuts" to { ws.openWindow(WindowKind.Shortcuts) },
+                        DesktopMenuEntry("Large icons", FluentIcons.Grid, checked = settings.iconSize == com.nexus.desktop.domain.IconSize.Large) { ws.updateSettings { it.copy(iconSize = com.nexus.desktop.domain.IconSize.Large) } },
+                        DesktopMenuEntry("Medium icons", null, checked = settings.iconSize == com.nexus.desktop.domain.IconSize.Medium) { ws.updateSettings { it.copy(iconSize = com.nexus.desktop.domain.IconSize.Medium) } },
+                        DesktopMenuEntry("Small icons", null, checked = settings.iconSize == com.nexus.desktop.domain.IconSize.Small) { ws.updateSettings { it.copy(iconSize = com.nexus.desktop.domain.IconSize.Small) } },
+                        DesktopMenuEntry("Show icon labels", null, checked = settings.showIconLabels, dividerAfter = true) { ws.updateSettings { it.copy(showIconLabels = !it.showIconLabels) } },
+                        DesktopMenuEntry("Sort by name", FluentIcons.Sort) { vm.sortDesktopByName() },
+                        DesktopMenuEntry("Refresh", FluentIcons.Refresh, dividerAfter = true) { vm.refreshDesktop() },
+                        DesktopMenuEntry("Open File Explorer", FluentIcons.Folder) { ws.openWindow(WindowKind.Files) },
+                        DesktopMenuEntry("Show desktop", FluentIcons.Desktop) { ws.showDesktop() },
+                        DesktopMenuEntry("Keyboard shortcuts", FluentIcons.Keyboard, dividerAfter = true) { ws.openWindow(WindowKind.Shortcuts) },
+                        DesktopMenuEntry("Change wallpaper…", FluentIcons.Image) { vm.openWallpaperPicker() },
+                        DesktopMenuEntry("Personalize", FluentIcons.PaintBrush) { ws.openSettings(com.nexus.desktop.domain.SettingsPage.Personalization) },
+                        DesktopMenuEntry("Display settings", FluentIcons.Brightness) { vm.openSystemSettings(com.nexus.desktop.domain.SystemLink.Display.actions) },
                     ),
+                    refreshKey = refreshKey,
                     onSwipeUp = { ws.closeSwitcher(); if (!startOpen) vm.toggleStartMenu() },
                     onSwipeDown = { ws.closeSwitcher(); if (!quickOpen) vm.toggleQuickSettings() },
                     modifier = Modifier.fillMaxSize().padding(top = 8.dp),

@@ -5,6 +5,13 @@ data class Shortcut(val component: String, val col: Int, val row: Int)
 
 /** Pure grid rules for desktop shortcuts (no Android dependencies, unit-tested). */
 object GridMath {
+    /** Desktop › Sort by › Name: places icons alphabetically, column by column (as on a PC desktop). */
+    fun sortByName(list: List<Shortcut>, label: (String) -> String, columns: Int, rows: Int): List<Shortcut> {
+        if (columns <= 0 || rows <= 0) return list
+        val sorted = list.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { s: Shortcut -> label(s.component) })
+        return sorted.mapIndexed { i, s -> if (i < columns * rows) Shortcut(s.component, i / rows, i % rows) else s }
+    }
+
     /** First free cell, filling each column top-to-bottom, then left-to-right (desktop style). */
     fun firstFreeCell(occupied: Set<Pair<Int, Int>>, columns: Int, rows: Int): Pair<Int, Int>? {
         for (c in 0 until columns) for (r in 0 until rows) {

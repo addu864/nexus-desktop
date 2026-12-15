@@ -91,6 +91,22 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
     val writeSettings: StateFlow<Boolean> = _writeSettings.asStateFlow()
 
     /** Re-reads special-access grants (called on resume, after the user returns from Settings). */
+    private val _refreshKey = MutableStateFlow(0)
+    val refreshKey: StateFlow<Int> = _refreshKey.asStateFlow()
+
+    /** Desktop › Refresh: re-reads the installed app list, the saved layout and access state. */
+    fun refreshDesktop() {
+        appRepo.refresh()
+        refreshAccess()
+        viewModelScope.launch { desktop.reload(gridColumns, gridRows) }
+        _refreshKey.value += 1
+    }
+
+    fun sortDesktopByName() {
+        val labels = appRepo.apps.value.associate { it.component to it.label }
+        viewModelScope.launch { desktop.sortByName({ labels[it] ?: it }, gridColumns, gridRows) }
+    }
+
     fun refreshAccess() {
         _notificationAccess.value = monitor.notificationAccessGranted()
         _writeSettings.value = monitor.canWriteSystemSettings()

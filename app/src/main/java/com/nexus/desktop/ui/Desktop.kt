@@ -30,6 +30,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nexus.desktop.domain.GridMath
+import com.nexus.desktop.domain.SettingsRules
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.nexus.desktop.ui.theme.Nx
 import kotlin.math.roundToInt
 
 
@@ -42,14 +48,22 @@ fun DesktopGrid(
     onMove: (DesktopItem, Int, Int) -> Unit,
     onGridSize: (Int, Int) -> Unit,
     onEmptyTap: () -> Unit,
-    desktopMenu: List<Pair<String, () -> Unit>>,
+    desktopMenu: List<DesktopMenuEntry>,
+    refreshKey: Int = 0,
     onSwipeUp: () -> Unit,
     onSwipeDown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menuAt by remember { mutableStateOf<Offset?>(null) }
+    val settingsNow = LocalNexusSettings.current
+    val fade = remember { Animatable(1f) }
+    LaunchedEffect(refreshKey) {
+        val ms = SettingsRules.durationMs(260, settingsNow)
+        if (refreshKey > 0 && ms > 0) { fade.snapTo(0.25f); fade.animateTo(1f, tween(ms)) }
+    }
     BoxWithConstraints(
         modifier
+            .graphicsLayer { alpha = fade.value }
             .onSecondaryClick { menuAt = it }
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { menuAt = null; onEmptyTap() }, onLongPress = { menuAt = it })
@@ -67,8 +81,14 @@ fun DesktopGrid(
         menuAt?.let { at ->
             Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
                 DropdownMenu(expanded = true, onDismissRequest = { menuAt = null }) {
-                    desktopMenu.forEach { (label, action) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = { menuAt = null; action() })
+                    desktopMenu.forEach { e ->
+                        DropdownMenuItem(
+                            text = { Text(e.label) },
+                            leadingIcon = e.icon?.let { ic -> { FIcon(ic, null, size = 16.dp) } },
+                            trailingIcon = if (e.checked) ({ FIcon(com.nexus.desktop.ui.theme.FluentIcons.Checkmark, null, size = 14.dp, tint = Nx.accent) }) else null,
+                            onClick = { menuAt = null; e.action() },
+                        )
+                        if (e.dividerAfter) HorizontalDivider(color = Nx.divider)
                     }
                 }
             }
@@ -169,3 +189,12 @@ private fun DesktopShortcut(
         }
     }
 }
+
+/** One entry in the desktop right-click / long-press menu. */
+data class DesktopMenuEntry(
+    val label: String,
+    val icon: ImageVector? = null,
+    val checked: Boolean = false,
+    val dividerAfter: Boolean = false,
+    val action: () -> Unit,
+)
