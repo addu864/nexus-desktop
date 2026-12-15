@@ -5,14 +5,15 @@ A native Kotlin + Jetpack Compose home-screen app that gives Android phones a de
 
 ## Features (Phase 1)
 - **Home launcher**: `MAIN + HOME + DEFAULT` intent filter. It also has a `LAUNCHER` entry so you can open it from your current launcher to try it out. Edge-to-edge, with system bars hidden (immersive; swipe from an edge to show them). Works in portrait and landscape.
-- **Wallpaper**: 6 built-in gradients, or any image from the system photo picker. The picked image is copied into private app storage, so it needs no storage permission and keeps working after the picker's temporary access ends. Your choice is saved. Long-press an empty spot on the desktop, or use Start → Wallpaper…
+- **Wallpaper**: 6 built-in dark gradients (Obsidian is the default), or any image from the system photo picker. The picked image is copied into private app storage, so it needs no storage permission and keeps working after the picker's temporary access ends. Your choice is saved. Long-press an empty spot on the desktop, or use Start → Wallpaper…
 - **Desktop shortcuts**: a grid that fits the screen. To add an app, long-press it in the Start menu or taskbar and pick "Add to desktop". Tap a shortcut to open the app. Long-press it for Remove / Pin / App info. Drag it to move it; it snaps to the grid and swaps places if the cell is taken. Positions are saved. If the grid gets smaller (for example when you rotate), shortcuts that don't fit are moved to free cells on screen and their saved positions stay unchanged.
-- **Taskbar**: Start button, pinned apps (tap to open, long-press to unpin), battery level and charging state (from the sticky `ACTION_BATTERY_CHANGED` broadcast, no permission), and a clock and date that follow the system 12/24 h setting.
+- **Taskbar**: Start button, pinned apps (tap to open, long-press to unpin), a quick-settings button, battery level and charging state (from the sticky `ACTION_BATTERY_CHANGED` broadcast, no permission), and a clock and date that follow the system 12/24 h setting.
 - **Start menu**: every launchable app for the current user, in alphabetical order with icons and a search box (matches name or package). Tap to open; long-press to add to desktop, pin, or open App info. The list refreshes by itself when an app is installed, removed or updated (`LauncherApps.Callback`). Uninstalled apps are also removed from the desktop and taskbar.
+- **Quick settings**: the slider button on the taskbar opens a flyout with tiles for Internet, Wi-Fi, Volume and NFC (Android 10+ Settings panels that slide up over Nexus), plus Bluetooth, Display, Battery, Home app, Wallpaper and All settings. NFC only appears on devices that have it. Android doesn't let third-party apps flip these toggles themselves, so each tile opens the real system panel.
 - Back and Home close open panels.
 
 ## Architecture
-A single `:app` module. It is split into layers by package, so ADDU's existing files (`MainActivity.kt`, `ui/theme/Theme.kt`, `ui/DesktopViewModel.kt`, `ui/NexusDesktopApp.kt`, `ui/Taskbar.kt`, `ui/AppLauncher.kt`) can be merged in file by file. Phase 2 should split it into Gradle modules (`:core:data`, `:core:ui`, `:feature:*`) once the window manager gives those modules something real to separate.
+A single `:app` module, split into `ui` / `domain` / `data` packages. UI is Compose only and talks to a `ViewModel`; the `domain` package holds pure Kotlin rules (grid layout, search, models) with no Android dependencies; `data` wraps Android APIs and DataStore. Phase 2 can split these into Gradle modules (`:core:data`, `:core:ui`, `:feature:*`) once the window manager gives them something real to separate.
 
 ```
 com.nexus.desktop
@@ -21,9 +22,14 @@ com.nexus.desktop
 ├── data/
 │   ├── AppRepository.kt   LauncherApps: app list, icons, launch, App info, change callback
 │   ├── DesktopRepository.kt  Preferences DataStore: shortcuts, pins, wallpaper; image copy
-│   ├── DesktopLayout.kt   pure grid logic + codecs (unit-tested)
-│   ├── Wallpapers.kt      WallpaperChoice model + gradient presets
+│   ├── LayoutCodec.kt     DataStore string codecs (unit-tested)
+│   ├── SystemPanels.kt    opens Settings panels for quick-settings tiles
 │   └── SystemStatus.kt    battery Flow
+├── domain/
+│   ├── DesktopLayout.kt   Shortcut model + pure grid logic (unit-tested)
+│   ├── AppSearch.kt       start-menu search ranking (unit-tested)
+│   ├── QuickSetting.kt    quick-settings tiles
+│   └── Wallpapers.kt      WallpaperChoice model + gradient presets
 └── ui/
     ├── theme/Theme.kt     Material 3 dark theme
     ├── DesktopViewModel.kt  state + actions (StateFlow)
@@ -31,22 +37,29 @@ com.nexus.desktop
     ├── Desktop.kt         shortcut grid, drag-to-snap, context menus
     ├── Taskbar.kt         start button, pinned apps, battery, clock
     ├── AppLauncher.kt     start menu
+    ├── QuickSettingsPanel.kt quick-settings flyout
     ├── Wallpaper.kt       wallpaper layer (Coil) + picker dialog
     ├── AppIcon.kt, AppActions.kt
 ```
 Permissions: **none**. Package visibility uses `<queries>` for MAIN/LAUNCHER (no `QUERY_ALL_PACKAGES`). The app does not read media itself; the photo picker returns one image.
 
 ## Build
-Requirements: JDK 17+ (built here with JDK 21) and the Android SDK (platform 35, build-tools 35). Put `sdk.dir` in `local.properties` or set `ANDROID_HOME`.
+Requirements: JDK 17+ (built here with JDK 21; the code targets Java 17) and the Android SDK (platform 35, build-tools 35). Put `sdk.dir` in `local.properties` or set `ANDROID_HOME`.
 ```
 ./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew testDebugUnitTest lintDebug
 ```
-Versions: AGP 8.7.3, Gradle 8.11.1 (wrapper), Kotlin 2.0.21 with the Compose compiler plugin, Compose BOM 2024.12.01, DataStore 1.1.1, Coil 2.7.0. minSdk 26, target/compileSdk 35. The project also opens directly in Android Studio.
+Versions: AGP 8.7.3, Gradle 8.11.1 (wrapper), Kotlin 2.0.21 with the Compose compiler plugin, Compose BOM 2024.12.01, DataStore 1.1.1, Coil 2.7.0. minSdk 29 (Android 10), target/compileSdk 35. The project also opens directly in Android Studio.
+
+## Install without building
+Download `NexusDesktop-v0.1.0-debug.apk` from the [v0.1.0-phase1 release](https://github.com/addu864/nexus-desktop/releases/tag/v0.1.0-phase1), open it on the phone and allow "Install unknown apps" for your browser or file manager when asked. It's a debug build signed with a debug key, so uninstall it before installing a build signed with a different key.
 
 ## Set as the default launcher
 1. Install: `adb install -r app/build/outputs/apk/debug/app-debug.apk`, or open the APK on the phone.
 2. Press Home and pick **Nexus Desktop** → *Always*. Or go to Settings → Apps → Default apps → Home app → Nexus Desktop. On OnePlus/OxygenOS: Settings → Apps → Default apps → Home screen.
 3. To switch back, choose your old launcher in the same setting.
+
+## CI (optional)
+[docs/ci-build.yml](docs/ci-build.yml) is a GitHub Actions workflow that builds the debug APK, runs unit tests and lint, and uploads the APK as an artifact on every push. It isn't enabled yet. To turn it on, copy it to `.github/workflows/build.yml` and commit it (from the GitHub web UI, or with a token that has the `workflow` scope).
 
 See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for Android API limits and [ROADMAP.md](ROADMAP.md) for later phases.

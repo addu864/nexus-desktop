@@ -1,28 +1,9 @@
-package com.nexus.desktop.data
+package com.nexus.desktop.domain
 
 /** A desktop shortcut persisted at a grid cell. component = ComponentName.flattenToString(). */
 data class Shortcut(val component: String, val col: Int, val row: Int)
 
-/** Plain-text codecs for DataStore values (kept pure for unit tests). */
-object LayoutCodec {
-    fun encodeShortcuts(list: List<Shortcut>): String =
-        list.joinToString("\n") { it.component + "\t" + it.col + "\t" + it.row }
-
-    fun decodeShortcuts(raw: String?): List<Shortcut> =
-        raw.orEmpty().lineSequence().mapNotNull { line ->
-            val p = line.split('\t')
-            if (p.size != 3 || p[0].isBlank()) return@mapNotNull null
-            val c = p[1].toIntOrNull() ?: return@mapNotNull null
-            val r = p[2].toIntOrNull() ?: return@mapNotNull null
-            Shortcut(p[0], c, r)
-        }.distinctBy { it.component }.toList()
-
-    fun encodeList(list: List<String>): String = list.joinToString("\n")
-
-    fun decodeList(raw: String?): List<String> =
-        raw.orEmpty().lines().filter { it.isNotBlank() }.distinct()
-}
-
+/** Pure grid rules for desktop shortcuts (no Android dependencies, unit-tested). */
 object GridMath {
     /** First free cell, filling each column top-to-bottom, then left-to-right (desktop style). */
     fun firstFreeCell(occupied: Set<Pair<Int, Int>>, columns: Int, rows: Int): Pair<Int, Int>? {

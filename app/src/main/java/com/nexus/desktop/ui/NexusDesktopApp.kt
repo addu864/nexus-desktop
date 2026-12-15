@@ -41,6 +41,7 @@ fun NexusDesktopApp(vm: DesktopViewModel) {
     val battery by vm.battery.collectAsStateWithLifecycle()
     val startOpen by vm.startMenuOpen.collectAsStateWithLifecycle()
     val pickerOpen by vm.wallpaperPickerOpen.collectAsStateWithLifecycle()
+    val quickOpen by vm.quickSettingsOpen.collectAsStateWithLifecycle()
 
     val actions = remember(vm) {
         AppActions(
@@ -77,10 +78,12 @@ fun NexusDesktopApp(vm: DesktopViewModel) {
                 battery = battery,
                 actions = actions,
                 onStartClick = vm::toggleStartMenu,
+                quickSettingsOpen = quickOpen,
+                onQuickSettingsClick = vm::toggleQuickSettings,
             )
         }
 
-        if (startOpen) {
+        if (startOpen || quickOpen) {
             // Tap outside the menu to close it (taskbar area excluded).
             Box(
                 Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = TaskbarHeight)
@@ -103,6 +106,21 @@ fun NexusDesktopApp(vm: DesktopViewModel) {
                 pinned = pinnedComponents,
                 actions = actions,
                 onWallpaper = vm::openWallpaperPicker,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = quickOpen,
+            enter = fadeIn() + slideInVertically { it / 6 },
+            exit = fadeOut() + slideOutVertically { it / 6 },
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(start = 8.dp, end = 8.dp, bottom = TaskbarHeight + 8.dp),
+        ) {
+            QuickSettingsPanel(
+                tiles = vm.quickSettingTiles,
+                battery = battery,
+                onTile = vm::openQuickSetting,
             )
         }
 

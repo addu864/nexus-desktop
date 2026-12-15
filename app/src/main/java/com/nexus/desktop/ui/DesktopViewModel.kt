@@ -9,8 +9,9 @@ import com.nexus.desktop.NexusApp
 import com.nexus.desktop.data.AppEntry
 import com.nexus.desktop.data.BatteryState
 import com.nexus.desktop.data.DesktopRepository
-import com.nexus.desktop.data.Shortcut
-import com.nexus.desktop.data.WallpaperChoice
+import com.nexus.desktop.domain.Shortcut
+import com.nexus.desktop.domain.QuickSetting
+import com.nexus.desktop.domain.WallpaperChoice
 import com.nexus.desktop.data.batteryFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +27,10 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
     private val nexus = application as NexusApp
     private val desktop = nexus.desktopRepository
     private val appRepo = nexus.appRepository
+    private val systemPanels = nexus.systemPanels
+
+    /** Quick-settings tiles supported on this device. */
+    val quickSettingTiles: List<QuickSetting> = systemPanels.availableTiles()
 
     val apps: StateFlow<List<AppEntry>> = appRepo.apps
     val appsLoaded: StateFlow<Boolean> = appRepo.loaded
@@ -66,13 +71,25 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
 
     fun onGridSize(columns: Int, rows: Int) { gridColumns = columns; gridRows = rows }
 
-    fun toggleStartMenu() { _startMenuOpen.value = !_startMenuOpen.value }
-    fun closeStartMenu() { _startMenuOpen.value = false }
-    fun openWallpaperPicker() { _startMenuOpen.value = false; _wallpaperPickerOpen.value = true }
+    private val _quickSettingsOpen = MutableStateFlow(false)
+    val quickSettingsOpen: StateFlow<Boolean> = _quickSettingsOpen.asStateFlow()
+
+    fun toggleStartMenu() { _quickSettingsOpen.value = false; _startMenuOpen.value = !_startMenuOpen.value }
+    fun toggleQuickSettings() { _startMenuOpen.value = false; _quickSettingsOpen.value = !_quickSettingsOpen.value }
+    /** Closes the start menu and quick-settings flyouts. */
+    fun closeStartMenu() { _startMenuOpen.value = false; _quickSettingsOpen.value = false }
+    fun openWallpaperPicker() { closeStartMenu(); _wallpaperPickerOpen.value = true }
+
+    fun openQuickSetting(tile: QuickSetting) {
+        if (tile == QuickSetting.Wallpaper) { openWallpaperPicker(); return }
+        _quickSettingsOpen.value = false
+        if (!systemPanels.open(tile)) toast(tile.title + " settings aren't available on this device")
+    }
     fun closeWallpaperPicker() { _wallpaperPickerOpen.value = false }
 
     fun onHomePressed() {
         _startMenuOpen.value = false
+        _quickSettingsOpen.value = false
         _wallpaperPickerOpen.value = false
     }
 

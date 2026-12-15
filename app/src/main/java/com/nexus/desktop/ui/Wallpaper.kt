@@ -39,8 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.nexus.desktop.data.WallpaperChoice
-import com.nexus.desktop.data.WallpaperPresets
+import com.nexus.desktop.domain.WallpaperChoice
+import com.nexus.desktop.domain.WallpaperPresets
 import com.nexus.desktop.ui.theme.Accent
 import java.io.File
 

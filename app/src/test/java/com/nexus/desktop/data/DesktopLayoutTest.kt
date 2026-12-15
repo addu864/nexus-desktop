@@ -1,5 +1,7 @@
 package com.nexus.desktop.data
 
+import com.nexus.desktop.domain.GridMath
+import com.nexus.desktop.domain.Shortcut
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

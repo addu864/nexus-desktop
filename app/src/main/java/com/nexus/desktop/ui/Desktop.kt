@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.nexus.desktop.data.GridMath
+import com.nexus.desktop.domain.GridMath
 import kotlin.math.roundToInt
 
 private val CellWidth = 84.dp

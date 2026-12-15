@@ -58,6 +58,8 @@ fun Taskbar(
     battery: BatteryState?,
     actions: AppActions,
     onStartClick: () -> Unit,
+    quickSettingsOpen: Boolean,
+    onQuickSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -74,6 +76,8 @@ fun Taskbar(
         ) {
             items(pinned, key = { it.component }) { app -> PinnedApp(app, actions) }
         }
+        QuickSettingsButton(highlighted = quickSettingsOpen, onClick = onQuickSettingsClick)
+        Spacer(Modifier.width(6.dp))
         if (battery != null) {
             BatteryIndicator(battery)
             Spacer(Modifier.width(10.dp))
@@ -97,6 +101,29 @@ private fun StartButton(highlighted: Boolean, onClick: () -> Unit) {
             val s = (size.width - gap) / 2
             for (i in 0..1) for (j in 0..1) {
                 drawRoundRect(Accent, Offset(i * (s + gap), j * (s + gap)), Size(s, s), CornerRadius(s * 0.2f))
+            }
+        }
+    }
+}
+
+/** Opens the quick-settings flyout. Drawn as three slider lines. */
+@Composable
+private fun QuickSettingsButton(highlighted: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (highlighted) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+            .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) }
+            .semantics { contentDescription = "Quick settings" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(20.dp)) {
+            val stroke = 1.8.dp.toPx()
+            val knob = 2.6.dp.toPx()
+            val knobs = listOf(0.3f, 0.7f, 0.45f)
+            for (i in 0..2) {
+                val y = size.height * (0.2f + 0.3f * i)
+                drawLine(Color.White.copy(alpha = 0.85f), Offset(0f, y), Offset(size.width, y), stroke)
+                drawCircle(Color.White, knob, Offset(size.width * knobs[i], y))
             }
         }
     }

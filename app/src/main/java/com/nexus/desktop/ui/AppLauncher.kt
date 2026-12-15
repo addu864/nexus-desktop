@@ -1,5 +1,6 @@
 package com.nexus.desktop.ui
 
+import com.nexus.desktop.domain.AppSearch
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
@@ -53,8 +54,7 @@ fun AppLauncher(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = remember(apps, query) {
-        val q = query.trim()
-        if (q.isEmpty()) apps else apps.filter { it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true) }
+        AppSearch.filter(apps, query, label = { it.label }, packageName = { it.packageName })
     }
     Surface(
         modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = 560.dp),
