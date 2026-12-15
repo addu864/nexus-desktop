@@ -14,8 +14,8 @@ android {
         applicationId = "com.nexus.desktop"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 110
+        versionName = "1.1.0"
     }
 
     // Release signing comes only from a local keystore.properties (never committed) or env vars.

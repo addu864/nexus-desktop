@@ -26,3 +26,17 @@
 | Settings export | Preferences only | The export file has no wallpaper picture (a private file), app lists, notes or folder permissions, since those don't move between devices. |
 | Device testing | Not done by the developer | Builds were verified with unit tests, Robolectric UI tests and lint only. See docs/COMPATIBILITY.md for what to check on a real device. |
 | Baseline profile | Library profiles only | A Nexus-specific baseline profile needs an emulator or device to record. |
+
+## v1.1.0 additions
+
+| Feature | Status | Why |
+|---|---|---|
+| Wi-Fi, mobile data, Bluetooth, airplane-mode toggles | State shown, toggling opens system panels | Since Android 10, apps can't switch radios themselves; Nexus reads state (ConnectivityManager, BluetoothAdapter, Settings.Global) and opens `Settings.Panel` or Settings screens. |
+| Brightness slider | System brightness only with *Modify system settings* | `WRITE_SETTINGS` is a special access the user grants; without it the slider dims only the Nexus window. |
+| Media card | Opt-in | Reading other apps' media sessions requires Notification access. Nexus reads no notification content. |
+| Shut down / Restart / Sleep / Lock | Not offered | Apps can't power off, reboot or lock the device without root or a device-admin/accessibility service. The power menu holds only real actions. |
+| Task View with other apps' windows | Hints only | Android doesn't give launchers other apps' tasks or thumbnails; Task View shows Nexus windows and recently opened apps. |
+| Blur (acrylic) | Android 12+ | `RenderEffect` blur needs API 31; Android 10–11 get a translucent tint. |
+| File Explorer: Downloads root, Android/data | Limited | SAF won't grant the Downloads root or Android/data on Android 11+; All files access is optional and explained. |
+| Pairing Bluetooth devices, changing accounts | Deep link only | These are system-only operations; the Settings app opens the matching system screens. |
+| Desktop "New › Folder/Shortcut" | Not offered | Desktop icons are app shortcuts; Android has no desktop folder concept to create there. |

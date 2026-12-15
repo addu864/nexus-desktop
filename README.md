@@ -1,9 +1,23 @@
 # Nexus Desktop
 
-A native Kotlin + Jetpack Compose home-screen app that gives Android phones a desktop-style shell.
-**Phase 1 (this release): desktop shell**: wallpaper, desktop shortcuts, taskbar, start menu. No root needed, no special permissions.
+A Windows 11-inspired desktop shell for Android: a native Kotlin + Jetpack Compose (Material 3) home-screen app. No root needed; every extra permission is optional and explained in the app.
 
-## Features (Phase 1)
+> Nexus Desktop is an independent project. It isn't affiliated with or endorsed by Microsoft. It uses no Microsoft logos, wallpapers or Segoe UI: the font is **Selawik** (SIL OFL 1.1), the icons are **Fluent UI System Icons** (MIT), and the Start glyph and wallpapers are original. See [NOTICE.md](NOTICE.md).
+
+## What's new in v1.1.0 (Fluent redesign)
+- **Look**: light and dark themes (follow the system, or pick one under Settings › Personalization › Colors), 7 accent colours (Azure by default), acrylic panels (real background blur on Android 12+, translucent tint on Android 10–11), Selawik type, 4/8/12 dp rounded corners, and Fluent icons.
+- **Desktop**: labelled, draggable icons. The right-click / long-press menu offers icon size, labels, **Sort by name**, **Refresh** (re-reads the installed apps, the saved layout and permission state, with a short fade), File Explorer, Show desktop, wallpaper, Personalize and Display settings. There are 6 new original wallpapers ("Flow" is the default).
+- **Taskbar**: centred or left-aligned. It has Start, Search, Task View, pinned apps and Nexus windows with running/focused pills, real tray state (network type and validation, Bluetooth, volume, battery and charging), and a two-line clock that opens a calendar flyout.
+- **Start**: search, a pinned grid, *All apps*, **Recommended** (only what you opened through Nexus, stored on the device and clearable), your local profile (name and picture), and a power menu with only real actions: Restart Nexus, Choose home app, and Power settings.
+- **Quick Settings**: tiles show real state and open Android's panels; Android doesn't let apps toggle radios. The volume slider is real. The brightness slider changes system brightness with *Modify system settings*, otherwise only the Nexus window. A media card appears when you grant Notification access. There are also a dark-mode toggle and a link to Nexus Settings.
+- **Windows**: Fluent title bars with a red close button on hover, drag, resize from any edge or corner, a snap-layout chooser on the maximize button, edge snapping (left/right half, top for maximize), Meta+←/→ snapping, Alt+Tab cards, and **Task View** (Meta+Tab).
+- **File Explorer**: Home with known folders (Desktop, Documents, Downloads, Pictures, Music, Videos) mapped honestly to Android storage. Paths are shown as Android paths and C:\ paths are never invented. There are also a picked-folders tree, address bar, search, sort, grid/list views, cut/copy/paste/rename/delete and new folder/text file.
+- **Settings app** with a left nav: System (display, sound, battery, storage), Bluetooth & devices (Bluetooth state, connected keyboards, mice and controllers), Network & internet (live ConnectivityManager state), Personalization (theme, accent, transparency, wallpaper, taskbar, desktop, animations, export/import/reset), Apps (installed apps open App info, plus running-app and window options), Accounts (local profile, system accounts), Accessibility, Privacy & security (each optional permission with its status, why it's needed and what happens without it; Clear Nexus history) and About. Each page links to the matching Android Settings screens for things an app can't change.
+- **Animations** follow Settings › Personalization › Animation effects (off means no motion).
+
+Everything from v1.0.0 is still here. The original feature list follows.
+
+## Features (v1.0.0 baseline)
 - **Home launcher**: `MAIN + HOME + DEFAULT` intent filter. It also has a `LAUNCHER` entry so you can open it from your current launcher to try it out. Edge-to-edge, with system bars hidden (immersive; swipe from an edge to show them). Works in portrait and landscape.
 - **Wallpaper**: 6 built-in dark gradients (Obsidian is the default), or any image from the system photo picker. The picked image is copied into private app storage, so it needs no storage permission and keeps working after the picker's temporary access ends. Your choice is saved. Long-press an empty spot on the desktop, or use Start → Wallpaper…
 - **Desktop shortcuts**: a grid that fits the screen. To add an app, long-press it in the Start menu or taskbar and pick "Add to desktop". Tap a shortcut to open the app. Long-press it for Remove / Pin / App info. Drag it to move it; it snaps to the grid and swaps places if the cell is taken. Positions are saved. If the grid gets smaller (for example when you rotate), shortcuts that don't fit are moved to free cells on screen and their saved positions stay unchanged.

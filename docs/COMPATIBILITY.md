@@ -46,3 +46,11 @@ Android may kill Nexus in the background. On return:
 - Release and "optimized" builds use R8 (code shrinking, optimization) and resource shrinking: about 3 MB instead of about 29 MB for the debug APK.
 - Why the debug APK is big: it contains un-shrunk Compose, Material 3, Coil and Kotlin libraries, and because minSdk is 29 the build stores DEX files uncompressed in the APK (so Android can map them directly), which inflates the download size.
 - `androidx.profileinstaller` installs the baseline profiles that ship inside Compose and other AndroidX libraries, which speeds up first launches of release builds. A Nexus-specific baseline profile needs a device or emulator to record and isn't included.
+
+## v1.1.0 notes
+
+- **Android 10–11 (API 29–30):** acrylic panels use a translucent tint (no blur). Everything else works the same.
+- **Android 12+ (API 31+):** panels blur the wallpaper behind them, and Material You doesn't change Nexus's accent: pick one under Personalization.
+- **Theme:** "Use system setting" follows the device dark theme live.
+- **Bluetooth state** on Android 12+ is read without the `BLUETOOTH_CONNECT` permission where possible; when the system hides it, the tray shows "Unavailable" and links to Bluetooth settings.
+- **Connected input devices** (Settings › Bluetooth & devices) lists external keyboards, mice, touchpads and controllers reported by `InputManager`.
