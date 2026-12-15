@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -20,6 +22,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -29,23 +35,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nexus.desktop.domain.WindowKind
+import com.nexus.desktop.domain.WindowState
+import com.nexus.desktop.ui.apps.NotesApp
+import com.nexus.desktop.ui.apps.SettingsSection
+import com.nexus.desktop.ui.apps.SystemInfoApp
+import com.nexus.desktop.ui.apps.WorkspaceSettings
 
 @Composable
-fun NexusDesktopApp(vm: DesktopViewModel) {
+fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     val wallpaper by vm.wallpaper.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
     val appsLoaded by vm.appsLoaded.collectAsStateWithLifecycle()
     val desktopItems by vm.desktopItems.collectAsStateWithLifecycle()
     val pinnedComponents by vm.pinnedComponents.collectAsStateWithLifecycle()
-    val pinnedApps by vm.pinnedApps.collectAsStateWithLifecycle()
     val battery by vm.battery.collectAsStateWithLifecycle()
     val startOpen by vm.startMenuOpen.collectAsStateWithLifecycle()
     val pickerOpen by vm.wallpaperPickerOpen.collectAsStateWithLifecycle()
     val favouriteApps by vm.favouriteApps.collectAsStateWithLifecycle()
-    val favouriteActions = remember(vm) { FavouriteActions(add = { vm.addFavourite(it) }, remove = { vm.removeFavourite(it) }, move = { app, d -> vm.moveFavourite(app, d) }) }
     val quickOpen by vm.quickSettingsOpen.collectAsStateWithLifecycle()
+    val windows by ws.windows.collectAsStateWithLifecycle()
+    val taskbarApps by ws.taskbarApps.collectAsStateWithLifecycle()
+    val switcherOpen by ws.switcherOpen.collectAsStateWithLifecycle()
+    val freeform by ws.freeformSupported.collectAsStateWithLifecycle()
+    val settings by ws.settings.collectAsStateWithLifecycle()
+    val usageGranted by ws.usageGranted.collectAsStateWithLifecycle()
+    val notes by ws.notes.collectAsStateWithLifecycle()
 
-    val actions = remember(vm) {
+    val favouriteActions = remember(vm) {
+        FavouriteActions(add = { vm.addFavourite(it) }, remove = { vm.removeFavourite(it) }, move = { app, d -> vm.moveFavourite(app, d) })
+    }
+    val actions = remember(vm, freeform) {
         AppActions(
             launch = vm::launch,
             addToDesktop = { vm.addToDesktop(it) },
@@ -53,44 +73,84 @@ fun NexusDesktopApp(vm: DesktopViewModel) {
             pin = { vm.pin(it) },
             unpin = { vm.unpin(it) },
             appInfo = vm::openAppInfo,
+            openInWindow = if (freeform) vm::launchInWindow else null,
         )
     }
+    val windowCallbacks = remember(ws) {
+        WindowCallbacks(ws::focus, ws::close, ws::minimize, ws::toggleMaximize, ws::move, ws::resize)
+    }
+    val taskbarWindowActions = remember(ws) { TaskbarWindowActions(ws::taskbarWindowClick, ws::minimize, ws::toggleMaximize, ws::close) }
+    val openNexusApp: (WindowKind) -> Unit = { vm.closeStartMenu(); ws.openWindow(it) }
 
-    // A home screen has nothing to go back to: Back only closes panels.
-    BackHandler(enabled = true) { vm.onHomePressed() }
+    // A home screen has nothing to go back to: Back closes panels, then the focused window.
+    BackHandler(enabled = true) {
+        when {
+            switcherOpen -> ws.closeSwitcher()
+            startOpen || quickOpen || pickerOpen -> vm.onHomePressed()
+            windows.focusedId != null -> ws.minimize(windows.focusedId!!)
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         WallpaperLayer(wallpaper)
         Column(Modifier.fillMaxSize()) {
-            DesktopGrid(
-                items = desktopItems,
-                pinned = pinnedComponents,
-                actions = actions,
-                onMove = { item, c, r -> vm.moveShortcut(item.app, c, r) },
-                onGridSize = vm::onGridSize,
-                onEmptyTap = vm::closeStartMenu,
-                onEmptyLongPress = vm::openWallpaperPicker,
-                modifier = Modifier.weight(1f).fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .padding(top = 8.dp),
-            )
+            Box(
+                Modifier.weight(1f).fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+            ) {
+                DesktopGrid(
+                    items = desktopItems,
+                    pinned = pinnedComponents,
+                    actions = actions,
+                    onMove = { item, c, r -> vm.moveShortcut(item.app, c, r) },
+                    onGridSize = vm::onGridSize,
+                    onEmptyTap = { vm.closeStartMenu(); ws.closeSwitcher() },
+                    onEmptyLongPress = vm::openWallpaperPicker,
+                    modifier = Modifier.fillMaxSize().padding(top = 8.dp),
+                )
+                WindowLayer(windows, windowCallbacks, ws::onArea, Modifier.fillMaxSize()) { win ->
+                    when (win.kind) {
+                        WindowKind.Notes -> NotesApp(notes, ws::saveNotes)
+                        WindowKind.SystemInfo -> SystemInfoApp(ws::deviceInfo)
+                        WindowKind.Settings -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp)) {
+                            WorkspaceSettings(
+                                usageGranted = usageGranted,
+                                showRecentApps = settings.showRecentApps,
+                                onShowRecentApps = { ws.setShowRecentApps(it) },
+                                onRequestUsageAccess = ws::requestUsageAccess,
+                                freeformSupported = freeform,
+                                openAppsInWindow = settings.openAppsInWindow,
+                                onOpenAppsInWindow = { ws.setOpenAppsInWindow(it) },
+                            )
+                            SettingsSection("Wallpaper") {
+                                OutlinedButton(onClick = vm::openWallpaperPicker) { Text("Choose wallpaper…") }
+                            }
+                        }
+                    }
+                }
+            }
             Taskbar(
                 startMenuOpen = startOpen,
-                pinned = pinnedApps,
+                apps = taskbarApps,
+                windows = windows.windows.sortedBy { it.id },
+                focusedWindow = windows.focusedId,
+                windowActions = taskbarWindowActions,
                 battery = battery,
                 actions = actions,
-                onStartClick = vm::toggleStartMenu,
+                onStartClick = { ws.closeSwitcher(); vm.toggleStartMenu() },
+                switcherOpen = switcherOpen,
+                onSwitcherClick = { vm.closeStartMenu(); if (switcherOpen) ws.closeSwitcher() else ws.openSwitcher() },
                 quickSettingsOpen = quickOpen,
-                onQuickSettingsClick = vm::toggleQuickSettings,
+                onQuickSettingsClick = { ws.closeSwitcher(); vm.toggleQuickSettings() },
             )
         }
 
-        if (startOpen || quickOpen) {
-            // Tap outside the menu to close it (taskbar area excluded).
+        if (startOpen || quickOpen || switcherOpen) {
+            // Tap outside a flyout to close it (taskbar area excluded).
             Box(
                 Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = TaskbarHeight)
-                    .background(Color.Black.copy(alpha = 0.15f))
-                    .pointerInput(Unit) { detectTapGestures { vm.closeStartMenu() } }
+                    .background(Color.Black.copy(alpha = if (switcherOpen) 0.35f else 0.15f))
+                    .pointerInput(Unit) { detectTapGestures { vm.closeStartMenu(); ws.closeSwitcher() } }
             )
         }
         AnimatedVisibility(
@@ -110,9 +170,9 @@ fun NexusDesktopApp(vm: DesktopViewModel) {
                 favouriteActions = favouriteActions,
                 actions = actions,
                 onWallpaper = vm::openWallpaperPicker,
+                onOpenNexusApp = openNexusApp,
             )
         }
-
         AnimatedVisibility(
             visible = quickOpen,
             enter = fadeIn() + slideInVertically { it / 6 },
@@ -126,6 +186,14 @@ fun NexusDesktopApp(vm: DesktopViewModel) {
                 battery = battery,
                 onTile = vm::openQuickSetting,
             )
+        }
+        AnimatedVisibility(
+            visible = switcherOpen,
+            enter = fadeIn() + scaleIn(initialScale = 0.96f),
+            exit = fadeOut() + scaleOut(targetScale = 0.96f),
+            modifier = Modifier.align(Alignment.Center).padding(16.dp),
+        ) {
+            Switcher(targets = remember(windows, taskbarApps) { ws.switchTargets() }, selected = -1, onSelect = ws::switchTo)
         }
 
         if (pickerOpen) {

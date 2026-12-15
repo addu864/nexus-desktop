@@ -41,6 +41,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.desktop.data.AppEntry
 import com.nexus.desktop.domain.AppSearch
+import com.nexus.desktop.domain.WindowKind
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import com.nexus.desktop.ui.theme.Accent
 import com.nexus.desktop.ui.theme.PanelColor
 
@@ -61,6 +65,7 @@ fun AppLauncher(
     favouriteActions: FavouriteActions,
     actions: AppActions,
     onWallpaper: () -> Unit,
+    onOpenNexusApp: (WindowKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -90,6 +95,11 @@ fun AppLauncher(
                 filtered.isEmpty() -> Hint(if (apps.isEmpty()) "No launchable apps found" else "No apps match \"$query\"")
             }
             LazyColumn(Modifier.weight(1f, fill = false)) {
+                val nexusApps = WindowKind.entries.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
+                if (nexusApps.isNotEmpty()) {
+                    item(key = "h_nexus") { SectionHeader("Nexus apps · open in a Nexus window") }
+                    items(nexusApps, key = { "nx_" + it.name }) { kind -> NexusAppRow(kind) { onOpenNexusApp(kind) } }
+                }
                 if (showFavourites) {
                     item(key = "h_fav") { SectionHeader("Favourites") }
                     items(favourites, key = { "fav_" + it.component }) { app ->
@@ -111,6 +121,21 @@ fun AppLauncher(
                 Text(apps.size.toString() + " apps", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
             }
         }
+    }
+}
+
+@Composable
+private fun NexusAppRow(kind: WindowKind, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).border(1.dp, Accent.copy(alpha = 0.7f), RoundedCornerShape(9.dp)),
+            contentAlignment = Alignment.Center) {
+            Text(kind.title.take(1), color = Accent)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(kind.title, color = Color.White)
     }
 }
 
@@ -152,6 +177,7 @@ private fun LauncherRow(
             }
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            actions.openInWindow?.let { open -> DropdownMenuItem(text = { Text("Open in window") }, onClick = { menuOpen = false; open(app) }) }
             if (canMoveUp == true) DropdownMenuItem(text = { Text("Move up") }, onClick = { menuOpen = false; favouriteActions.move(app, -1) })
             if (canMoveDown == true) DropdownMenuItem(text = { Text("Move down") }, onClick = { menuOpen = false; favouriteActions.move(app, 1) })
             DropdownMenuItem(

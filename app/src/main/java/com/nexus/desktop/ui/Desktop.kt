@@ -131,6 +131,7 @@ private fun DesktopShortcut(
         DesktopIconContent(item.app, Modifier.size(84.dp, 96.dp))
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(text = { Text("Open") }, onClick = { menuOpen = false; actions.launch(item.app) })
+            actions.openInWindow?.let { open -> DropdownMenuItem(text = { Text("Open in window") }, onClick = { menuOpen = false; open(item.app) }) }
             DropdownMenuItem(text = { Text("Remove from desktop") }, onClick = { menuOpen = false; actions.removeFromDesktop(item.app) })
             DropdownMenuItem(
                 text = { Text(if (isPinned) "Unpin from taskbar" else "Pin to taskbar") },

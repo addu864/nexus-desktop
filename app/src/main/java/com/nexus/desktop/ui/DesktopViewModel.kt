@@ -78,7 +78,7 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
     private var gridRows = 5
 
     init {
-        viewModelScope.launch { appRepo.removedPackages.collect { desktop.removePackage(it) } }
+        viewModelScope.launch { appRepo.removedPackages.collect { desktop.removePackage(it); nexus.launchController.forget(it) } }
     }
 
     fun onGridSize(columns: Int, rows: Int) { gridColumns = columns; gridRows = rows }
@@ -107,7 +107,13 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
 
     fun launch(app: AppEntry) {
         _startMenuOpen.value = false
-        if (!appRepo.launch(app.component)) toast("Couldn't open " + app.label)
+        if (!nexus.launchController.launch(app)) toast("Couldn't open " + app.label)
+    }
+
+    /** Opens a real app in a freeform window (only offered when the device supports it). */
+    fun launchInWindow(app: AppEntry) {
+        _startMenuOpen.value = false
+        if (!nexus.launchController.launch(app, inWindow = true)) toast("Couldn't open " + app.label)
     }
 
     fun openAppInfo(app: AppEntry) {

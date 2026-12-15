@@ -11,10 +11,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.nexus.desktop.ui.DesktopViewModel
 import com.nexus.desktop.ui.NexusDesktopApp
+import com.nexus.desktop.ui.WorkspaceViewModel
 import com.nexus.desktop.ui.theme.NexusTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: DesktopViewModel by viewModels()
+    private val workspace: WorkspaceViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -22,7 +24,7 @@ class MainActivity : ComponentActivity() {
         applyImmersive()
         setContent {
             NexusTheme {
-                NexusDesktopApp(viewModel)
+                NexusDesktopApp(viewModel, workspace)
             }
         }
     }
@@ -31,6 +33,11 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         // Pressing Home while already on the desktop closes open panels.
         if (Intent.ACTION_MAIN == intent.action) viewModel.onHomePressed()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        workspace.refreshSystemState()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

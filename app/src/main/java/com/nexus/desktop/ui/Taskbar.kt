@@ -42,7 +42,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nexus.desktop.data.AppEntry
+import com.nexus.desktop.domain.NexusWindow
+import com.nexus.desktop.domain.WindowState
+import androidx.compose.foundation.border
 import com.nexus.desktop.data.BatteryState
 import com.nexus.desktop.ui.theme.Accent
 import com.nexus.desktop.ui.theme.TaskbarColor
@@ -51,13 +53,26 @@ import java.util.Date
 
 val TaskbarHeight = 52.dp
 
+/** Callbacks for internal window entries in the taskbar. */
+class TaskbarWindowActions(
+    val click: (Int) -> Unit,
+    val minimize: (Int) -> Unit,
+    val toggleMaximize: (Int) -> Unit,
+    val close: (Int) -> Unit,
+)
+
 @Composable
 fun Taskbar(
     startMenuOpen: Boolean,
-    pinned: List<AppEntry>,
+    apps: List<TaskbarAppItem>,
+    windows: List<NexusWindow>,
+    focusedWindow: Int?,
+    windowActions: TaskbarWindowActions,
     battery: BatteryState?,
     actions: AppActions,
     onStartClick: () -> Unit,
+    switcherOpen: Boolean,
+    onSwitcherClick: () -> Unit,
     quickSettingsOpen: Boolean,
     onQuickSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -68,13 +83,18 @@ fun Taskbar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StartButton(highlighted = startMenuOpen, onClick = onStartClick)
-        Spacer(Modifier.width(6.dp))
+        TaskViewButton(highlighted = switcherOpen, onClick = onSwitcherClick)
+        Spacer(Modifier.width(4.dp))
         LazyRow(
             Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            items(pinned, key = { it.component }) { app -> PinnedApp(app, actions) }
+            items(apps, key = { "a_" + it.app.component }) { item -> TaskbarAppButton(item, actions) }
+            if (windows.isNotEmpty()) {
+                item(key = "sep") { Box(Modifier.padding(horizontal = 4.dp).size(width = 1.dp, height = 24.dp).background(Color.White.copy(alpha = 0.15f))) }
+            }
+            items(windows, key = { "w_" + it.id }) { w -> TaskbarWindowButton(w, focusedWindow == w.id, windowActions) }
         }
         QuickSettingsButton(highlighted = quickSettingsOpen, onClick = onQuickSettingsClick)
         Spacer(Modifier.width(6.dp))
@@ -129,22 +149,88 @@ private fun QuickSettingsButton(highlighted: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** Opens the window switcher. Drawn as two overlapping frames. */
 @Composable
-private fun PinnedApp(app: AppEntry, actions: AppActions) {
+private fun TaskViewButton(highlighted: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (highlighted) Color.White.copy(alpha = 0.18f) else Color.Transparent)
+            .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) }
+            .semantics { contentDescription = "Switch windows" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(20.dp)) {
+            val s = Stroke(1.6.dp.toPx())
+            drawRoundRect(Color.White.copy(alpha = 0.55f), Offset(size.width * 0.28f, 0f), Size(size.width * 0.72f, size.height * 0.62f), CornerRadius(3.dp.toPx()), style = s)
+            drawRoundRect(Color.White, Offset(0f, size.height * 0.34f), Size(size.width * 0.72f, size.height * 0.62f), CornerRadius(3.dp.toPx()), style = s)
+        }
+    }
+}
+
+/** Real app: pinned or recently active. The dot means "active" per the source in the menu header. */
+@Composable
+private fun TaskbarAppButton(item: TaskbarAppItem, actions: AppActions) {
+    val app = item.app
     var menuOpen by remember { mutableStateOf(false) }
     Box(
         Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
             .pointerInput(app.component) {
                 detectTapGestures(onTap = { actions.launch(app) }, onLongPress = { menuOpen = true })
-            },
+            }
+            .semantics { contentDescription = app.label + (item.activity?.let { ", " + it.source.label } ?: "") },
         contentAlignment = Alignment.Center,
     ) {
-        Image(app.icon, contentDescription = app.label, modifier = Modifier.size(32.dp))
+        Image(app.icon, contentDescription = null, modifier = Modifier.size(30.dp))
+        if (item.activity != null) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).size(width = 6.dp, height = 3.dp)
+                .clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.7f)))
+        }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            Text(app.label, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            Text(item.activity?.source?.label ?: if (item.pinned) "Pinned" else "", color = Color.White.copy(alpha = 0.55f),
+                fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp))
             DropdownMenuItem(text = { Text("Open") }, onClick = { menuOpen = false; actions.launch(app) })
-            DropdownMenuItem(text = { Text("Unpin from taskbar") }, onClick = { menuOpen = false; actions.unpin(app) })
+            actions.openInWindow?.let { open -> DropdownMenuItem(text = { Text("Open in window") }, onClick = { menuOpen = false; open(app) }) }
+            DropdownMenuItem(
+                text = { Text(if (item.pinned) "Unpin from taskbar" else "Pin to taskbar") },
+                onClick = { menuOpen = false; if (item.pinned) actions.unpin(app) else actions.pin(app) },
+            )
             DropdownMenuItem(text = { Text("Add to desktop") }, onClick = { menuOpen = false; actions.addToDesktop(app) })
             DropdownMenuItem(text = { Text("App info") }, onClick = { menuOpen = false; actions.appInfo(app) })
+        }
+    }
+}
+
+/** Internal Nexus window entry. Tap focuses or minimizes. */
+@Composable
+private fun TaskbarWindowButton(w: NexusWindow, focused: Boolean, a: TaskbarWindowActions) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val minimized = w.state == WindowState.Minimized
+    Box(
+        Modifier.height(44.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (focused) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+            .pointerInput(w.id) { detectTapGestures(onTap = { a.click(w.id) }, onLongPress = { menuOpen = true }) }
+            .padding(horizontal = 10.dp)
+            .semantics { contentDescription = w.title + " window" + if (minimized) ", minimized" else "" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)).border(1.dp, Accent.copy(alpha = 0.8f), RoundedCornerShape(5.dp)),
+                contentAlignment = Alignment.Center) {
+                Text(w.title.take(1), color = Accent, fontSize = 10.sp, lineHeight = 10.sp)
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(w.title, color = Color.White.copy(alpha = if (minimized) 0.55f else 0.9f), fontSize = 12.sp, maxLines = 1)
+        }
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp)
+            .size(width = if (focused) 16.dp else 6.dp, height = 3.dp).clip(RoundedCornerShape(2.dp))
+            .background(if (focused) Accent else Color.White.copy(alpha = 0.5f)))
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            Text("Nexus window", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            if (minimized) DropdownMenuItem(text = { Text("Restore") }, onClick = { menuOpen = false; a.click(w.id) })
+            else DropdownMenuItem(text = { Text("Minimize") }, onClick = { menuOpen = false; a.minimize(w.id) })
+            DropdownMenuItem(text = { Text(if (w.state == WindowState.Maximized) "Restore size" else "Maximize") }, onClick = { menuOpen = false; a.toggleMaximize(w.id) })
+            DropdownMenuItem(text = { Text("Close") }, onClick = { menuOpen = false; a.close(w.id) })
         }
     }
 }

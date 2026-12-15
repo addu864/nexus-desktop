@@ -89,8 +89,9 @@ class AppRepository(private val context: Context) {
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
     }
 
-    fun launch(component: String): Boolean = runCatching {
-        launcherApps.startMainActivity(ComponentName.unflattenFromString(component), Process.myUserHandle(), null, null)
+    /** [options] are ActivityOptions as a Bundle, e.g. launch bounds for a freeform window. */
+    fun launch(component: String, options: android.os.Bundle? = null): Boolean = runCatching {
+        launcherApps.startMainActivity(ComponentName.unflattenFromString(component), Process.myUserHandle(), null, options)
     }.onFailure { Log.w(TAG, "Launch failed: $component", it) }.isSuccess
 
     fun openAppInfo(component: String): Boolean = runCatching {

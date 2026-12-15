@@ -1,0 +1,143 @@
+package com.nexus.desktop.ui
+
+import android.app.Application
+import android.widget.Toast
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.nexus.desktop.NexusApp
+import com.nexus.desktop.data.AppEntry
+import com.nexus.desktop.data.DeviceInfo
+import com.nexus.desktop.data.SystemInfo
+import com.nexus.desktop.domain.AppActivity
+import com.nexus.desktop.domain.Area
+import com.nexus.desktop.domain.NexusSettings
+import com.nexus.desktop.domain.TaskbarApps
+import com.nexus.desktop.domain.WindowKind
+import com.nexus.desktop.domain.WindowRules
+import com.nexus.desktop.domain.WindowsState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** A real Android app shown in the taskbar, with an honest activity hint (or none). */
+data class TaskbarAppItem(val app: AppEntry, val pinned: Boolean, val activity: AppActivity?)
+
+/** An entry in the window switcher: an internal Nexus window or a real app. */
+sealed interface SwitchTarget {
+    data class Window(val id: Int, val title: String) : SwitchTarget
+    data class App(val item: TaskbarAppItem) : SwitchTarget
+}
+
+/** Internal Nexus windows, the switcher, taskbar activity hints, settings and Notes. */
+class WorkspaceViewModel(application: Application) : AndroidViewModel(application) {
+    private val nexus = application as NexusApp
+    private val settingsRepo = nexus.settingsRepository
+    private val usageAccess = nexus.usageAccess
+    private val windowSupport = nexus.windowSupport
+    private val launcher = nexus.launchController
+
+    val settings: StateFlow<NexusSettings> =
+        settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, NexusSettings())
+
+    private val _windows = MutableStateFlow(WindowsState())
+    val windows: StateFlow<WindowsState> = _windows.asStateFlow()
+    private var area = Area(360f, 600f)
+
+    private val _switcherOpen = MutableStateFlow(false)
+    val switcherOpen: StateFlow<Boolean> = _switcherOpen.asStateFlow()
+
+    private val _usageGranted = MutableStateFlow(false)
+    val usageGranted: StateFlow<Boolean> = _usageGranted.asStateFlow()
+
+    private val _freeform = MutableStateFlow(false)
+    val freeformSupported: StateFlow<Boolean> = _freeform.asStateFlow()
+
+    private val recentUsage = MutableStateFlow<List<AppActivity>>(emptyList())
+
+    val taskbarApps: StateFlow<List<TaskbarAppItem>> = combine(
+        nexus.desktopRepository.pinned, nexus.appRepository.apps, recentUsage, launcher.session, settings,
+    ) { pinned, apps, usage, session, s ->
+        val byComponent = apps.associateBy { it.component }
+        val launchable = apps.groupBy { it.packageName }.mapValues { it.value.first().component }
+        TaskbarApps.build(pinned, launchable, if (s.showRecentApps) usage else emptyList(), session)
+            .mapNotNull { t -> byComponent[t.component]?.let { TaskbarAppItem(it, t.pinned, t.activity) } }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val notes: StateFlow<String?> = settingsRepo.notes.map<String, String?> { it }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    init {
+        refreshSystemState()
+        viewModelScope.launch {
+            while (true) { delay(30_000); refreshUsage() }
+        }
+    }
+
+    /** Called from Activity.onResume: the user may have changed Usage access or developer options. */
+    fun refreshSystemState() {
+        _freeform.value = windowSupport.freeformSupported()
+        viewModelScope.launch { refreshUsage() }
+    }
+
+    private suspend fun refreshUsage() {
+        val granted = usageAccess.isGranted()
+        _usageGranted.value = granted
+        recentUsage.value = if (granted && settings.value.showRecentApps)
+            withContext(Dispatchers.IO) { usageAccess.recentlyUsed() } else emptyList()
+    }
+
+    // --- internal windows ---
+    fun onArea(wDp: Float, hDp: Float) {
+        val a = Area(wDp, hDp)
+        if (a == area) return
+        area = a
+        _windows.value = WindowRules.fit(_windows.value, a)
+    }
+    fun openWindow(kind: WindowKind) { _switcherOpen.value = false; _windows.value = WindowRules.open(_windows.value, kind, area) }
+    fun focus(id: Int) { _windows.value = WindowRules.focus(_windows.value, id) }
+    fun close(id: Int) { _windows.value = WindowRules.close(_windows.value, id) }
+    fun minimize(id: Int) { _windows.value = WindowRules.minimize(_windows.value, id) }
+    fun toggleMaximize(id: Int) { _windows.value = WindowRules.toggleMaximize(_windows.value, id) }
+    fun move(id: Int, dx: Float, dy: Float) { _windows.value = WindowRules.move(_windows.value, id, dx, dy, area) }
+    fun resize(id: Int, dw: Float, dh: Float) { _windows.value = WindowRules.resize(_windows.value, id, dw, dh, area) }
+    fun taskbarWindowClick(id: Int) { _windows.value = WindowRules.taskbarClick(_windows.value, id) }
+
+    // --- switcher ---
+    fun switchTargets(): List<SwitchTarget> =
+        _windows.value.mru.map { SwitchTarget.Window(it.id, it.title) } +
+            taskbarApps.value.filter { it.activity != null }.map { SwitchTarget.App(it) }
+    fun openSwitcher() { _switcherOpen.value = true }
+    fun closeSwitcher() { _switcherOpen.value = false }
+    fun switchTo(t: SwitchTarget) {
+        _switcherOpen.value = false
+        when (t) {
+            is SwitchTarget.Window -> focus(t.id)
+            is SwitchTarget.App -> launchApp(t.item.app)
+        }
+    }
+
+    fun launchApp(app: AppEntry, inWindow: Boolean? = null) {
+        if (!launcher.launch(app, inWindow)) toast("Couldn't open " + app.label)
+    }
+
+    // --- settings / permissions ---
+    fun requestUsageAccess() { if (!usageAccess.openSettings()) toast("Usage access settings aren't available on this device") }
+    fun setShowRecentApps(on: Boolean) = viewModelScope.launch {
+        settingsRepo.update { it.copy(showRecentApps = on) }; refreshUsage()
+    }
+    fun setOpenAppsInWindow(on: Boolean) = viewModelScope.launch { settingsRepo.update { it.copy(openAppsInWindow = on) } }
+
+    fun saveNotes(text: String) = viewModelScope.launch { settingsRepo.setNotes(text) }
+
+    fun deviceInfo(): DeviceInfo = SystemInfo.read(getApplication(), _freeform.value, _usageGranted.value)
+
+    private fun toast(msg: String) = Toast.makeText(getApplication(), msg, Toast.LENGTH_SHORT).show()
+}

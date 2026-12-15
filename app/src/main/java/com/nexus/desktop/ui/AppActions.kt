@@ -10,4 +10,6 @@ class AppActions(
     val pin: (AppEntry) -> Unit,
     val unpin: (AppEntry) -> Unit,
     val appInfo: (AppEntry) -> Unit,
+    /** Non-null only when the device supports freeform windows. */
+    val openInWindow: ((AppEntry) -> Unit)? = null,
 )
