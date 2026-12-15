@@ -20,6 +20,7 @@ object SettingsJson {
         o.put("settings", JSONObject().apply {
             put("showRecentApps", s.showRecentApps)
             put("openAppsInWindow", s.openAppsInWindow)
+            put("themeMode", s.themeMode.name)
             put("accent", s.accent.name)
             put("transparency", s.transparency.toDouble())
             put("wallpaperFit", s.wallpaperFit.name)
@@ -29,6 +30,7 @@ object SettingsJson {
             put("gridDensity", s.gridDensity.name)
             put("showIconLabels", s.showIconLabels)
             put("taskbarPosition", s.taskbarPosition.name)
+            put("taskbarAlignment", s.taskbarAlignment.name)
             put("taskbarAutoHide", s.taskbarAutoHide)
             put("clockFormat", s.clockFormat.name)
             put("showSeconds", s.showSeconds)
@@ -49,6 +51,7 @@ object SettingsJson {
         return SettingsRules.sanitize(NexusSettings(
             showRecentApps = b("showRecentApps", d.showRecentApps),
             openAppsInWindow = b("openAppsInWindow", d.openAppsInWindow),
+            themeMode = enumOr(j.optString("themeMode"), d.themeMode),
             accent = enumOr(j.optString("accent"), d.accent),
             transparency = f("transparency", d.transparency),
             wallpaperFit = enumOr(j.optString("wallpaperFit"), d.wallpaperFit),
@@ -58,6 +61,7 @@ object SettingsJson {
             gridDensity = enumOr(j.optString("gridDensity"), d.gridDensity),
             showIconLabels = b("showIconLabels", d.showIconLabels),
             taskbarPosition = enumOr(j.optString("taskbarPosition"), d.taskbarPosition),
+            taskbarAlignment = enumOr(j.optString("taskbarAlignment"), d.taskbarAlignment),
             taskbarAutoHide = b("taskbarAutoHide", d.taskbarAutoHide),
             clockFormat = enumOr(j.optString("clockFormat"), d.clockFormat),
             showSeconds = b("showSeconds", d.showSeconds),

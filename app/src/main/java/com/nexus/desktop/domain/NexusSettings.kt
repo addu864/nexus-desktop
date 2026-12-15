@@ -4,6 +4,7 @@ enum class WallpaperFit(val label: String) { Fill("Fill"), Fit("Fit") }
 
 /** Restrained accent palette (no saturated RGB). */
 enum class AccentColor(val label: String, val argb: Long) {
+    Azure("Azure", 0xFF0A84D8),
     Ice("Ice", 0xFF7FB8D8),
     Silver("Silver", 0xFFB8C0CC),
     Sage("Sage", 0xFF8FB8A0),
@@ -20,6 +21,11 @@ enum class GridDensity(val label: String, val cellW: Int, val cellH: Int) {
 
 enum class TaskbarPosition(val label: String) { Bottom("Bottom"), Top("Top") }
 
+enum class TaskbarAlignment(val label: String) { Center("Center"), Left("Left") }
+
+/** Light/dark appearance; [System] follows the device setting. */
+enum class ThemeMode(val label: String) { System("Use system setting"), Light("Light"), Dark("Dark") }
+
 enum class ClockFormat(val label: String) { System("System"), H12("12-hour"), H24("24-hour") }
 
 /** All user preferences, persisted in DataStore and applied live. */
@@ -28,7 +34,8 @@ data class NexusSettings(
     val showRecentApps: Boolean = true,
     val openAppsInWindow: Boolean = false,
     // Appearance
-    val accent: AccentColor = AccentColor.Ice,
+    val themeMode: ThemeMode = ThemeMode.System,
+    val accent: AccentColor = AccentColor.Azure,
     /** 0 = solid panels, 1 = most see-through. */
     val transparency: Float = 0.35f,
     // Wallpaper
@@ -41,6 +48,7 @@ data class NexusSettings(
     val showIconLabels: Boolean = true,
     // Taskbar
     val taskbarPosition: TaskbarPosition = TaskbarPosition.Bottom,
+    val taskbarAlignment: TaskbarAlignment = TaskbarAlignment.Center,
     val taskbarAutoHide: Boolean = false,
     val clockFormat: ClockFormat = ClockFormat.System,
     val showSeconds: Boolean = false,

@@ -18,6 +18,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.nexus.desktop.ui.theme.LocalNexusColors
 
 /**
  * Mouse right-click (secondary button). Consumes the press so tap/long-press detectors below
@@ -39,8 +40,9 @@ fun Modifier.onSecondaryClick(onClick: (Offset) -> Unit): Modifier = composed {
 }
 
 /** Subtle background when a mouse pointer hovers the element. */
-fun Modifier.hoverHighlight(shape: Shape = RoundedCornerShape(10.dp), color: Color = Color.White.copy(alpha = 0.08f)): Modifier = composed {
+fun Modifier.hoverHighlight(shape: Shape = RoundedCornerShape(6.dp), color: Color? = null): Modifier = composed {
     val src = remember { MutableInteractionSource() }
     val hovered by src.collectIsHoveredAsState()
-    this.hoverable(src).background(if (hovered) color else Color.Transparent, shape)
+    val fill = color ?: LocalNexusColors.current.subtle
+    this.hoverable(src).background(if (hovered) fill else Color.Transparent, shape)
 }

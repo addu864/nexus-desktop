@@ -19,7 +19,7 @@ class SettingsJsonTest {
     @Test fun tolerantImport() {
         val text = """{"format":"nexus-desktop-settings","version":9,"settings":{"accent":"Neon","transparency":5,"showSeconds":true,"extra":1}}"""
         val s = SettingsJson.decode(text)
-        assertEquals(AccentColor.Ice, s.accent)
+        assertEquals(NexusSettings().accent, s.accent)
         assertEquals(SettingsRules.transparencyRange.endInclusive, s.transparency)
         assertEquals(true, s.showSeconds)
         assertEquals(NexusSettings().iconSize, s.iconSize)

@@ -47,17 +47,73 @@ import com.nexus.desktop.domain.WallpaperChoice
 import com.nexus.desktop.domain.WallpaperPresets
 import com.nexus.desktop.ui.theme.Accent
 import java.io.File
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.nexus.desktop.domain.WallpaperArt
+
+/** Draws original abstract artwork (soft ribbons, dunes, orbits, aurora) scaled to the canvas. */
+fun DrawScope.drawWallpaperArt(art: WallpaperArt, colors: List<Color>) {
+    if (art == WallpaperArt.None || colors.isEmpty()) return
+    val w = size.width
+    val h = size.height
+    fun c(i: Int) = colors[i % colors.size]
+    when (art) {
+        WallpaperArt.Ribbons -> for (i in 0 until 5) {
+            val t = i / 4f
+            val path = Path().apply {
+                moveTo(-0.1f * w, h * (0.95f - 0.12f * i))
+                cubicTo(w * 0.25f, h * (0.55f - 0.1f * i), w * 0.55f, h * (1.05f - 0.14f * i), w * 1.1f, h * (0.35f - 0.08f * i))
+                lineTo(w * 1.1f, h * (0.48f - 0.08f * i))
+                cubicTo(w * 0.6f, h * (1.15f - 0.14f * i), w * 0.3f, h * (0.7f - 0.1f * i), -0.1f * w, h * (1.1f - 0.12f * i))
+                close()
+            }
+            drawPath(path, Brush.linearGradient(listOf(c(i).copy(alpha = 0.10f + 0.12f * t), c(i + 1).copy(alpha = 0.45f - 0.06f * i)), Offset(0f, h), Offset(w, 0f)))
+        }
+        WallpaperArt.Dunes -> for (i in 0 until 4) {
+            val y = h * (0.45f + 0.15f * i)
+            val path = Path().apply {
+                moveTo(0f, y)
+                cubicTo(w * 0.3f, y - h * 0.18f, w * 0.6f, y + h * 0.12f, w, y - h * (0.1f + 0.03f * i))
+                lineTo(w, h); lineTo(0f, h); close()
+            }
+            drawPath(path, Brush.verticalGradient(listOf(c(i).copy(alpha = 0.55f), c(i + 1).copy(alpha = 0.85f)), y - h * 0.2f, h))
+        }
+        WallpaperArt.Orbit -> {
+            val center = Offset(w * 0.72f, h * 0.38f)
+            val base = minOf(w, h)
+            drawCircle(Brush.radialGradient(listOf(c(0).copy(alpha = 0.55f), Color.Transparent), center, base * 0.6f), base * 0.6f, center)
+            for (i in 1..6) drawCircle(c(i).copy(alpha = 0.32f - i * 0.04f), base * (0.12f + 0.11f * i), center, style = Stroke(base * 0.012f))
+            drawCircle(c(1), base * 0.05f, center)
+        }
+        WallpaperArt.Aurora -> for (i in 0 until 3) {
+            val center = Offset(w * (0.25f + 0.28f * i), h * (0.3f + 0.2f * (i % 2)))
+            val r = maxOf(w, h) * (0.45f - 0.07f * i)
+            drawCircle(Brush.radialGradient(listOf(c(i).copy(alpha = 0.5f), Color.Transparent), center, r), r, center)
+        }
+        WallpaperArt.None -> Unit
+    }
+}
 
 fun presetBrush(index: Int): Brush =
     Brush.linearGradient(WallpaperPresets.get(index).colors.map { Color(it) })
 
+/** A preset: gradient plus its original procedural artwork. */
 @Composable
-fun WallpaperLayer(choice: WallpaperChoice?, modifier: Modifier = Modifier) {
+fun PresetArt(index: Int, modifier: Modifier = Modifier) {
+    val p = WallpaperPresets.get(index)
+    Canvas(modifier.background(presetBrush(index))) { drawWallpaperArt(p.art, p.artColors.map { Color(it) }) }
+}
+
+@Composable
+fun WallpaperLayer(choice: WallpaperChoice?, modifier: Modifier = Modifier, dim: Boolean = true) {
     val s = LocalNexusSettings.current
     Box(modifier.fillMaxSize()) {
         when (choice) {
             null -> Box(Modifier.fillMaxSize().background(Color.Black))
-            is WallpaperChoice.Preset -> Box(Modifier.fillMaxSize().background(presetBrush(choice.index)))
+            is WallpaperChoice.Preset -> PresetArt(choice.index, Modifier.fillMaxSize())
             is WallpaperChoice.Image -> {
                 var failed by remember(choice.path) { mutableStateOf(false) }
                 Box(Modifier.fillMaxSize().background(if (s.wallpaperFit == WallpaperFit.Fit) SolidColor(Color.Black) else presetBrush(0))) {
@@ -74,7 +130,7 @@ fun WallpaperLayer(choice: WallpaperChoice?, modifier: Modifier = Modifier) {
                 }
             }
         }
-        if (s.wallpaperDim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = s.wallpaperDim)))
+        if (dim && s.wallpaperDim > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = s.wallpaperDim)))
     }
 }
 
@@ -100,11 +156,11 @@ fun WallpaperPickerDialog(
                             val selected = current is WallpaperChoice.Preset && current.index == i
                             Box(
                                 Modifier.weight(1f).aspectRatio(1.4f).clip(RoundedCornerShape(12.dp))
-                                    .background(presetBrush(i))
                                     .border(if (selected) 3.dp else 0.dp, if (selected) Accent else Color.Transparent, RoundedCornerShape(12.dp))
                                     .clickable { onPreset(i); onDismiss() },
                                 contentAlignment = Alignment.BottomStart,
                             ) {
+                                PresetArt(i, Modifier.matchParentSize())
                                 Text(WallpaperPresets.all[i].name, color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
                             }
                         }

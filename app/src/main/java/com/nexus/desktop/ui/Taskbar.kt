@@ -125,14 +125,7 @@ private fun StartButton(highlighted: Boolean, onClick: () -> Unit) {
             .semantics { contentDescription = "Start" },
         contentAlignment = Alignment.Center,
     ) {
-        val accent = Accent
-        Canvas(Modifier.size(22.dp)) {
-            val gap = size.width * 0.1f
-            val s = (size.width - gap) / 2
-            for (i in 0..1) for (j in 0..1) {
-                drawRoundRect(accent, Offset(i * (s + gap), j * (s + gap)), Size(s, s), CornerRadius(s * 0.2f))
-            }
-        }
+        StartGlyph()
     }
 }
 
