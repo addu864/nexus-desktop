@@ -14,6 +14,7 @@ A native Kotlin + Jetpack Compose home-screen app that gives Android phones a de
 - **Taskbar entries and switching (Phase 3)**: open Nexus windows appear in the taskbar (tap to focus, tap again to minimize, long-press for Minimize / Maximize / Close). The switch-windows button (two frames, next to Start) shows all Nexus windows plus active real apps; tap one to switch to it. Back minimizes the focused window.
 - **Running-app hints (Phase 3)**: Android doesn't tell launchers which apps are running, so the taskbar is honest about what it knows. Apps you opened from Nexus this session get a small dot. If you grant **Usage access** (Settings window → Running apps → Grant), apps used in the last hour get a dot too. Long-press shows which of the two a dot comes from. Usage data is read on the device and not stored. Without Usage access everything else still works.
 - **Real apps in windows (Phase 3)**: if the device supports freeform windows (`FEATURE_FREEFORM_WINDOW_MANAGEMENT` or the developer option "Enable freeform windows"), app menus get **Open in window**, which launches the app with `ActivityOptions.setLaunchBounds`, and Settings has "Open apps in a window by default". Otherwise apps open full screen, and the option isn't shown.
+- **Files (Phase 4)**: a file manager in a Nexus window (Start → Nexus apps → Files). By default it uses folders you pick with the system folder picker (Storage Access Framework); access is kept across reboots until you choose *Remove access*. Optionally, turn on **All files access** (Android 11+, in system Settings) or the storage permission (Android 10) to browse all of internal storage. Browse with breadcrumbs, create folders, rename, copy / cut / paste (also between locations), delete with confirmation, select several items, show or hide hidden files, and open files in other apps (`ACTION_VIEW`, through `FileProvider` for All-files paths). Copying and moving run in the background with progress and a Cancel button; name clashes become "name (1).ext"; copying a folder into itself is refused.
 - **Quick settings**: the slider button on the taskbar opens a flyout with tiles for Internet, Wi-Fi, Volume and NFC (Android 10+ Settings panels that slide up over Nexus), plus Bluetooth, Display, Battery, Home app, Wallpaper and All settings. NFC only appears on devices that have it. Android doesn't let third-party apps flip these toggles themselves, so each tile opens the real system panel.
 - Back and Home close open panels.
 
@@ -43,10 +44,15 @@ com.nexus.desktop
     ├── Taskbar.kt         start button, pinned apps, battery, clock
     ├── AppLauncher.kt     start menu
     ├── QuickSettingsPanel.kt quick-settings flyout
+    ├── WorkspaceViewModel.kt  Nexus windows, switcher, taskbar hints, settings
+    ├── WindowLayer.kt     window frames (move/resize/min/max/close)
+    ├── Switcher.kt        window switcher
+    ├── apps/              Notes, System info, Settings window content
+    ├── files/             File manager ViewModel + UI
     ├── Wallpaper.kt       wallpaper layer (Coil) + picker dialog
     ├── AppIcon.kt, AppActions.kt
 ```
-Permissions: only the optional `PACKAGE_USAGE_STATS` special access (Usage access), which the user grants by hand in system Settings; nothing is requested at install. Package visibility uses `<queries>` for MAIN/LAUNCHER (no `QUERY_ALL_PACKAGES`). The app does not read media itself; the photo picker returns one image.
+Permissions: nothing is requested at install. Optional, each explained in the app and each with a fallback: Usage access (`PACKAGE_USAGE_STATS`, taskbar hints) and All files access (`MANAGE_EXTERNAL_STORAGE` on Android 11+, `READ/WRITE_EXTERNAL_STORAGE` on Android 10; Files only). Both are granted by the user in system Settings. Note: Google Play restricts All files access; this app is sideloaded. Package visibility uses `<queries>` for MAIN/LAUNCHER (no `QUERY_ALL_PACKAGES`). The app does not read media itself; the photo picker returns one image.
 
 ## Build
 Requirements: JDK 17+ (built here with JDK 21; the code targets Java 17) and the Android SDK (platform 35, build-tools 35). Put `sdk.dir` in `local.properties` or set `ANDROID_HOME`.

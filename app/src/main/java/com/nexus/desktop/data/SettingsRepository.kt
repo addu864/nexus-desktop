@@ -19,6 +19,12 @@ class SettingsRepository(context: Context) {
 
     val settings: Flow<NexusSettings> = store.data.map { it.toSettings() }.distinctUntilChanged()
 
+    /** Folder trees the user picked for the file manager (persisted SAF permissions). */
+    val fileRoots: Flow<List<String>> = store.data.map { LayoutCodec.decodeList(it[KEY_FILE_ROOTS]) }.distinctUntilChanged()
+
+    suspend fun addFileRoot(uri: String) = store.edit { it[KEY_FILE_ROOTS] = LayoutCodec.encodeList(LayoutCodec.decodeList(it[KEY_FILE_ROOTS]) + uri) }
+    suspend fun removeFileRoot(uri: String) = store.edit { it[KEY_FILE_ROOTS] = LayoutCodec.encodeList(LayoutCodec.decodeList(it[KEY_FILE_ROOTS]) - uri) }
+
     val notes: Flow<String> = store.data.map { it[KEY_NOTES].orEmpty() }.distinctUntilChanged()
 
     suspend fun update(f: (NexusSettings) -> NexusSettings) = store.edit { prefs ->
@@ -41,5 +47,6 @@ class SettingsRepository(context: Context) {
         val KEY_SHOW_RECENT = booleanPreferencesKey("show_recent_apps")
         val KEY_OPEN_IN_WINDOW = booleanPreferencesKey("open_apps_in_window")
         val KEY_NOTES = stringPreferencesKey("notes_text")
+        val KEY_FILE_ROOTS = stringPreferencesKey("file_roots")
     }
 }

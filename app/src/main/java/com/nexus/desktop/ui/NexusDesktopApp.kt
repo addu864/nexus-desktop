@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.desktop.domain.WindowKind
 import com.nexus.desktop.domain.WindowState
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nexus.desktop.ui.files.FileManagerViewModel
+import com.nexus.desktop.ui.files.FilesApp
 import com.nexus.desktop.ui.apps.NotesApp
 import com.nexus.desktop.ui.apps.SettingsSection
 import com.nexus.desktop.ui.apps.SystemInfoApp
@@ -110,6 +113,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
                 )
                 WindowLayer(windows, windowCallbacks, ws::onArea, Modifier.fillMaxSize()) { win ->
                     when (win.kind) {
+                        WindowKind.Files -> FilesApp(viewModel<FileManagerViewModel>())
                         WindowKind.Notes -> NotesApp(notes, ws::saveNotes)
                         WindowKind.SystemInfo -> SystemInfoApp(ws::deviceInfo)
                         WindowKind.Settings -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp)) {

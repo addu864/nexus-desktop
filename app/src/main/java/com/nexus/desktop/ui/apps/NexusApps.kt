@@ -130,7 +130,7 @@ fun WorkspaceSettings(
     }
     SettingsSection("Windows") {
         Text(
-            "Nexus windows (Notes, System info, Settings) are panels inside Nexus Desktop. Other apps can't be put " +
+            "Nexus windows (Files, Notes, System info, Settings) are panels inside Nexus Desktop. Other apps can't be put " +
                 "inside them. Android can open real apps in their own floating windows only when the device supports " +
                 "freeform windows.",
             color = Dim, fontSize = 12.sp, lineHeight = 16.sp,

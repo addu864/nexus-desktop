@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared storage, used only to open files browsed with All files access in other apps. -->
+<paths>
+    <external-path name="storage" path="." />
+</paths>

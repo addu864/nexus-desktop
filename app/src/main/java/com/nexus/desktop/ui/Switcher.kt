@@ -40,7 +40,7 @@ fun Switcher(targets: List<SwitchTarget>, selected: Int, onSelect: (SwitchTarget
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (targets.isEmpty()) {
-            Text("No open windows. Open Notes, System info or Settings from Start.", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+            Text("No open windows. Open Files, Notes, System info or Settings from Start.", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
             return@Column
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
