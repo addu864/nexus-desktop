@@ -399,7 +399,7 @@ private fun FilesHome(s: FilesUiState, vm: FileManagerViewModel, onAddFolder: ()
         FluentButton(onAddFolder) { FIcon(FluentIcons.Add, null, size = 14.dp); Spacer(Modifier.width(8.dp)); Text("Add a folder…", style = MaterialTheme.typography.bodySmall) }
         Text("Pick any folder (Download, DCIM, an SD card…). Nexus only sees folders you pick and keeps access until you remove it.",
             color = Nx.textSecondary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
-        if (!s.allFilesGranted) {
+        if (!s.allFilesGranted && !(com.nexus.desktop.Edition.lite && s.allFilesUsesSettings)) {
             Spacer(Modifier.height(18.dp))
             Text("Optional: full access", color = Nx.text, style = MaterialTheme.typography.titleSmall)
             Text(
@@ -435,7 +435,7 @@ private fun NotAvailablePanel(loc: FolderLocation, s: FilesUiState, vm: FileMana
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FluentButton(onPick, accent = true) { Text("Pick a folder", style = MaterialTheme.typography.bodySmall) }
-                if (s.allFilesUsesSettings && !s.allFilesGranted) FluentButton({ vm.requestAllFilesAccess() }) { Text("All files access", style = MaterialTheme.typography.bodySmall) }
+                if (s.allFilesUsesSettings && !s.allFilesGranted && !com.nexus.desktop.Edition.lite) FluentButton({ vm.requestAllFilesAccess() }) { Text("All files access", style = MaterialTheme.typography.bodySmall) }
             }
         }
     }

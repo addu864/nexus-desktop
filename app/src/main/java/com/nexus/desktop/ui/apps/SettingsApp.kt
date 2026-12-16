@@ -461,7 +461,7 @@ private fun PrivacyPage(env: SettingsEnv, cb: SettingsCallbacks) {
                     Text(a.title, color = Nx.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Text(if (granted) "Allowed" else "Not allowed", color = if (granted) Nx.accent else Nx.textSecondary, style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.width(8.dp))
-                    FluentButton({
+                    if (!com.nexus.desktop.Edition.lite) FluentButton({
                         when (a) {
                             OptionalAccess.Usage -> cb.requestUsageAccess()
                             OptionalAccess.AllFiles -> cb.requestAllFiles()
@@ -471,6 +471,7 @@ private fun PrivacyPage(env: SettingsEnv, cb: SettingsCallbacks) {
                 }
                 Text(a.why, color = Nx.textSecondary, style = MaterialTheme.typography.bodySmall)
                 Text("Without it: " + a.without, color = Nx.textTertiary, style = MaterialTheme.typography.labelSmall)
+                if (com.nexus.desktop.Edition.lite) Text(com.nexus.desktop.Edition.LITE_NOTE, color = Nx.textTertiary, style = MaterialTheme.typography.labelSmall)
             }
         }
     }

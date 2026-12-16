@@ -116,11 +116,11 @@ fun QuickSettingsPanel(
                 SliderRow(FluentIcons.Brightness, if (systemBrightness) "Brightness" else "Nexus window brightness", brightness, cb.setBrightness)
                 if (!systemBrightness) {
                     Text(
-                        "Dims only the Nexus window. Allow \"Modify system settings\" to change system brightness.",
+                        if (com.nexus.desktop.Edition.lite) "Dims only the Nexus window (the Lite edition can't change system brightness)." else "Dims only the Nexus window. Allow \"Modify system settings\" to change system brightness.",
                         color = Nx.textSecondary, style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(start = 34.dp, bottom = 4.dp),
                     )
-                    Text("Allow system brightness", color = Nx.accent, style = MaterialTheme.typography.bodySmall,
+                    if (!com.nexus.desktop.Edition.lite) Text("Allow system brightness", color = Nx.accent, style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(start = 34.dp).clip(FluentCornerSmall).clickable(onClick = cb.requestWriteSettings).padding(vertical = 4.dp))
                 }
                 SliderRow(if (tray.volume.muted) FluentIcons.SpeakerMute else FluentIcons.Speaker, "Media volume", tray.volume.fraction, cb.setVolume, TrayRules.volumePercent(tray.volume).toString() + "%")

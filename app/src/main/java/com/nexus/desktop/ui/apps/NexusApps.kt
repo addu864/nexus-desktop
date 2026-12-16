@@ -124,7 +124,7 @@ fun WorkspaceSettings(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (usageGranted) "Usage access: granted" else "Usage access: not granted",
                 color = com.nexus.desktop.ui.theme.Nx.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = onRequestUsageAccess) { Text(if (usageGranted) "Manage" else "Grant") }
+            if (!com.nexus.desktop.Edition.lite) OutlinedButton(onClick = onRequestUsageAccess) { Text(if (usageGranted) "Manage" else "Grant") }
         }
         SettingSwitch("Show recently used apps", if (usageGranted) null else "Needs Usage access", showRecentApps && usageGranted,
             enabled = usageGranted, onChange = onShowRecentApps)

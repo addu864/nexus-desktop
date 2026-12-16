@@ -14,8 +14,8 @@ android {
         applicationId = "com.nexus.desktop"
         minSdk = 29
         targetSdk = 35
-        versionCode = 110
-        versionName = "1.1.0"
+        versionCode = 120
+        versionName = "1.2.0"
     }
 
     // Release signing comes only from a local keystore.properties (never committed) or env vars.
@@ -53,6 +53,23 @@ android {
             versionNameSuffix = "-optimized"
         }
     }
+    // "full" has every feature. "lite" leaves out the four special-access permissions
+    // (All files access, Usage access, Notification access, Modify system settings); the features
+    // that need them are hidden or explained in the app. Same applicationId and signing key, so
+    // one can be installed over the other.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+            isDefault = true
+            buildConfigField("boolean", "LITE", "false")
+        }
+        create("lite") {
+            dimension = "edition"
+            versionNameSuffix = "-lite"
+            buildConfigField("boolean", "LITE", "true")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -62,6 +79,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests {
