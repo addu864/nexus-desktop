@@ -56,6 +56,8 @@ data class NexusSettings(
     val animations: Boolean = true,
     /** Animation speed multiplier: 0.5 = slower, 2 = faster. */
     val animationSpeed: Float = 1f,
+    // Anime Worlds theme (see domain/themes/ThemeRegistry); "fluent" is the standard Nexus look.
+    val animeTheme: String = com.nexus.desktop.domain.themes.ThemeRegistry.DEFAULT,
 )
 
 /** Ranges and clamping for numeric settings. */
@@ -66,6 +68,7 @@ object SettingsRules {
     val speedRange = 0.5f..2f
 
     fun sanitize(s: NexusSettings): NexusSettings = s.copy(
+        animeTheme = com.nexus.desktop.domain.themes.ThemeRegistry.resolve(s.animeTheme),
         transparency = s.transparency.safe(transparencyRange, 0.35f),
         wallpaperDim = s.wallpaperDim.safe(dimRange, 0.15f),
         wallpaperBlur = s.wallpaperBlur.safe(blurRange, 0f),

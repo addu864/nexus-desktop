@@ -129,14 +129,14 @@ private fun WindowCard(w: NexusWindow, onSelect: () -> Unit, onClose: () -> Unit
             .semantics(mergeDescendants = false) { contentDescription = "Switch to " + w.title },
     ) {
         Row(Modifier.fillMaxWidth().background(Nx.windowAlt).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            FIcon(windowIcon(w.kind), null, size = 14.dp, tint = Nx.accent)
+            FIcon(themedWindowIcon(w.kind), null, size = 14.dp, tint = Nx.accent)
             Spacer(Modifier.width(8.dp))
             Text(w.title, color = Nx.text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             SubtleButton(onClose, contentPadding = PaddingValues(8.dp), hoverColor = Color(0xFFC42B1C)) { FIcon(FluentIcons.Dismiss, "Close " + w.title, size = 12.dp) }
         }
         Box(Modifier.fillMaxWidth().height(150.dp).background(Nx.window), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                FIcon(windowIcon(w.kind), null, size = 40.dp, tint = Nx.accent.copy(alpha = 0.8f))
+                FIcon(themedWindowIcon(w.kind), null, size = 40.dp, tint = Nx.accent.copy(alpha = 0.8f))
                 Spacer(Modifier.height(8.dp))
                 Text(
                     when (w.state) { WindowState.Minimized -> "Minimized"; WindowState.Maximized -> "Maximized"; else -> w.snap?.label ?: "Open" },

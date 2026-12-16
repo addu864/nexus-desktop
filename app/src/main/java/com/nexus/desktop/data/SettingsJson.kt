@@ -36,6 +36,7 @@ object SettingsJson {
             put("showSeconds", s.showSeconds)
             put("animations", s.animations)
             put("animationSpeed", s.animationSpeed.toDouble())
+            put("animeTheme", s.animeTheme)
         })
         return o.toString(2)
     }
@@ -67,6 +68,7 @@ object SettingsJson {
             showSeconds = b("showSeconds", d.showSeconds),
             animations = b("animations", d.animations),
             animationSpeed = f("animationSpeed", d.animationSpeed),
+            animeTheme = j.optString("animeTheme", d.animeTheme),
         ))
     }
 

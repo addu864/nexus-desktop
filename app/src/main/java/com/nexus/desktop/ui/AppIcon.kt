@@ -29,7 +29,7 @@ fun DesktopIconContent(app: AppEntry, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Top,
     ) {
         val s = LocalNexusSettings.current
-        Image(app.icon, contentDescription = app.label, modifier = Modifier.size(s.iconSize.iconDp.dp))
+        IconPlate(s.iconSize.iconDp.dp) { Image(app.icon, contentDescription = app.label, modifier = Modifier.size(s.iconSize.iconDp.dp)) }
         Spacer(Modifier.height(4.dp))
         if (s.showIconLabels) Text(
             app.label,

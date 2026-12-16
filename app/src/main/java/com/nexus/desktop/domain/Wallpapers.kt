@@ -5,6 +5,8 @@ sealed interface WallpaperChoice {
     data class Preset(val index: Int) : WallpaperChoice
     /** Absolute path of an image copied into the app's private storage. */
     data class Image(val path: String) : WallpaperChoice
+    /** One of an anime theme's own procedural wallpapers. */
+    data class ThemeArt(val themeId: String, val index: Int) : WallpaperChoice
 
     companion object {
         /** First of the v1.1 original abstract wallpapers. */
@@ -13,12 +15,16 @@ sealed interface WallpaperChoice {
         fun encode(choice: WallpaperChoice): String = when (choice) {
             is Preset -> "preset:" + choice.index
             is Image -> "image:" + choice.path
+            is ThemeArt -> "theme:" + choice.themeId + ":" + choice.index
         }
 
         fun decode(raw: String?): WallpaperChoice = when {
             raw == null -> Default
             raw.startsWith("preset:") -> Preset(raw.removePrefix("preset:").toIntOrNull() ?: 0)
             raw.startsWith("image:") -> Image(raw.removePrefix("image:"))
+            raw.startsWith("theme:") -> raw.removePrefix("theme:").split(":").let { p ->
+                if (p.size == 2 && p[1].toIntOrNull() != null) ThemeArt(p[0], p[1].toInt()) else Default
+            }
             else -> Default
         }
     }

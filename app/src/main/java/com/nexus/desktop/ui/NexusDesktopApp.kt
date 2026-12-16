@@ -60,6 +60,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.desktop.domain.WindowKind
+import com.nexus.desktop.domain.WallpaperChoice
 import com.nexus.desktop.domain.WindowState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexus.desktop.ui.files.FileManagerViewModel
@@ -105,7 +106,13 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     val notificationAccess by vm.notificationAccess.collectAsStateWithLifecycle()
     val dark = isDarkTheme(settings)
     val backdrop = remember { Backdrop() }
-    backdrop.wallpaper = wallpaper
+    val themeWallpapers by vm.themeWallpapers.collectAsStateWithLifecycle()
+    val themeId = settings.animeTheme
+    val isAnime = themeId != com.nexus.desktop.domain.themes.ThemeIds.FLUENT
+    // Each anime theme has its own wallpaper; the standard theme keeps the global one.
+    val effectiveWallpaper: WallpaperChoice? = if (isAnime) (themeWallpapers[themeId] ?: WallpaperChoice.ThemeArt(themeId, 0)) else wallpaper
+    val wallpaperContext = remember(profile.displayName) { com.nexus.desktop.ui.themes.WallpaperContext(profile.displayName, profile.initial, null) }
+    backdrop.wallpaper = effectiveWallpaper
     val activity = LocalContext.current as? android.app.Activity
     LaunchedEffect(windowBrightness) {
         activity?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = if (windowBrightness < 0f) -1f else windowBrightness } }
@@ -181,6 +188,8 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
             requestAllFiles = { vm.openSystemSettings(com.nexus.desktop.domain.SystemLink.AllFilesAccess.actions, true) },
             openShortcuts = { ws.openWindow(WindowKind.Shortcuts) },
             deviceInfo = { ws.deviceInfo() },
+            setThemeArt = { id, i -> vm.setThemeArt(id, i) },
+            setThemeImage = { id, u -> vm.setThemeImage(id, u) },
         )
     }
     val taskbarCallbacks = remember(vm, ws) {
@@ -240,9 +249,9 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
         else Modifier.navigationBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = TaskbarHeight + 8.dp)
 
     val menuHost = remember { MenuHost() }
-    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalMenuHost provides menuHost) {
+    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalMenuHost provides menuHost, LocalWallpaperContext provides wallpaperContext) {
     Box(Modifier.fillMaxSize().onSizeChanged { backdrop.rootSize = it }) {
-        WallpaperLayer(wallpaper)
+        WallpaperLayer(effectiveWallpaper)
         Column(Modifier.fillMaxSize()) {
             if (atTop) taskbarSlot()
             Box(
@@ -283,7 +292,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
                         WindowKind.Shortcuts -> ShortcutsApp()
                         WindowKind.SystemInfo -> SystemInfoApp(ws::deviceInfo)
                         WindowKind.Settings -> SettingsApp(settings, settingsPage, ws::showSettingsPage,
-                            com.nexus.desktop.ui.apps.SettingsEnv(tray, usageGranted, freeform, notificationAccess, writeSettings, profile, apps), settingsCallbacks)
+                            com.nexus.desktop.ui.apps.SettingsEnv(tray, usageGranted, freeform, notificationAccess, writeSettings, profile, apps, themeWallpapers), settingsCallbacks)
                     }
                 }
             }
@@ -374,6 +383,10 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
                 onPreset = { vm.setPresetWallpaper(it) },
                 onImage = { vm.setImageWallpaper(it) },
                 onDismiss = vm::closeWallpaperPicker,
+                themeId = themeId,
+                themeCurrent = themeWallpapers[themeId],
+                onThemeArt = { vm.setThemeArt(themeId, it) },
+                onThemeImage = { vm.setThemeImage(themeId, it) },
             )
         }
         MenuHostLayer(menuHost)

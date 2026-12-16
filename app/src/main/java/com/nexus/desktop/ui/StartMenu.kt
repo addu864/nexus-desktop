@@ -1,5 +1,6 @@
 package com.nexus.desktop.ui
 
+import androidx.compose.foundation.border
 import android.content.res.Configuration
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -158,13 +159,19 @@ fun StartMenu(
         }
     }
 
-    AcrylicSurface(modifier.width(w).height(h), shape = RoundedCornerShape(10.dp), tint = PanelColor) {
+    val spec = com.nexus.desktop.ui.themes.LocalThemeSpec.current
+    AcrylicSurface(modifier.width(w).height(h), shape = spec.shapes.large, tint = PanelColor) {
+        spec.chrome.startHeader?.let { Box(Modifier.fillMaxWidth().height(120.dp).background(it)) }
+        spec.chrome.panelMotif?.let { motif ->
+            val motifColor = Nx.accent.copy(alpha = 0.10f)
+            androidx.compose.foundation.Canvas(Modifier.align(Alignment.TopEnd).size(150.dp)) { motif(motifColor) }
+        }
         Column(Modifier.fillMaxSize()) {
             TextField(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text("Search apps, settings and files", color = Nx.textSecondary) },
-                leadingIcon = { FIcon(FluentIcons.Search, null, size = 16.dp) },
+                leadingIcon = { FIcon(spec.icons.search() ?: FluentIcons.Search, null, size = 16.dp, tint = if (spec.chrome.searchBorder != null) Nx.accent else Nx.text) },
                 singleLine = true,
                 shape = RoundedCornerShape(20.dp),
                 colors = TextFieldDefaults.colors(
@@ -174,6 +181,7 @@ fun StartMenu(
                 ),
                 textStyle = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 12.dp).height(48.dp)
+                    .then(spec.chrome.searchBorder?.let { Modifier.border(1.dp, it, RoundedCornerShape(20.dp)) } ?: Modifier)
                     .focusRequester(focus)
                     .onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -291,7 +299,7 @@ private fun Home(
                                 row.forEach { t ->
                                     Box(Modifier.weight(1f)) {
                                         when (t) {
-                                            is Tile.Nexus -> PinnedTile(t.kind.title, { FIcon(windowIcon(t.kind), null, size = 28.dp, tint = Nx.accent) }, { cb.openNexusApp(t.kind) }, null)
+                                            is Tile.Nexus -> PinnedTile(t.kind.title, { FIcon(themedWindowIcon(t.kind), null, size = 28.dp, tint = Nx.accent) }, { cb.openNexusApp(t.kind) }, null)
                                             is Tile.App -> PinnedTile(t.app.label, { Image(t.app.icon, null, Modifier.size(32.dp)) }, { actions.launch(t.app) }) { close ->
                                                 AppMenuItems(t.app, actions, favouriteActions, isPinned = t.app.component in pinned, isFavourite = true,
                                                     canMoveUp = t.index > 0, canMoveDown = t.index < t.count - 1, close = close, horizontal = true)
@@ -350,7 +358,7 @@ private fun PinnedTile(label: String, icon: @Composable () -> Unit, onClick: () 
                 .padding(top = 12.dp, start = 4.dp, end = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { icon() }
+            IconPlate(32.dp) { icon() }
             Spacer(Modifier.height(8.dp))
             Text(label, color = Nx.text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
@@ -528,7 +536,7 @@ private fun SearchResults(
             val highlighted = i == sel
             when (h) {
                 is Hit.App -> AppRow(h.app, highlighted, actions, favouriteActions, h.app.component in pinned, h.app.component in favSet, if (i == 0) "App · best match" else null)
-                is Hit.Nexus -> IconRow(windowIcon(h.kind), h.kind.title, "Opens in a Nexus window", highlighted) { activate(h) }
+                is Hit.Nexus -> IconRow(themedWindowIcon(h.kind), h.kind.title, "Opens in a Nexus window", highlighted) { activate(h) }
                 is Hit.Setting -> IconRow(FluentIcons.Settings, h.hit.label, null, highlighted) { activate(h) }
                 is Hit.Recent -> IconRow(recentIcon(h.item), h.item.title, h.item.detail.ifBlank { null }, highlighted) { activate(h) }
             }

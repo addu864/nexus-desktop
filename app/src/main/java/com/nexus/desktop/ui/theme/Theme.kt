@@ -164,14 +164,18 @@ val NexusTypography = Typography(
 
 /** Tween scaled by the animation speed setting (instant when animations are off). */
 @Composable @ReadOnlyComposable
-fun <T> nexusTween(baseMs: Int = 220): FiniteAnimationSpec<T> = tween(SettingsRules.durationMs(baseMs, LocalNexusSettings.current))
+fun <T> nexusTween(baseMs: Int = 220): FiniteAnimationSpec<T> {
+    val motion = com.nexus.desktop.ui.themes.LocalThemeSpec.current.motion
+    return tween(SettingsRules.durationMs((baseMs * motion.durationScale).toInt(), LocalNexusSettings.current), easing = motion.easing)
+}
 
 /** Flyout enter/exit (slide up + fade); [fromTop] for a taskbar at the top of the screen. */
 @Composable @ReadOnlyComposable
 fun flyoutEnter(fromTop: Boolean = false): EnterTransition {
     val s = LocalNexusSettings.current
     if (!s.animations) return EnterTransition.None
-    return fadeIn(nexusTween(200)) + slideInVertically(nexusTween(260)) { if (fromTop) -it / 5 else it / 5 }
+    val f = com.nexus.desktop.ui.themes.LocalThemeSpec.current.motion.flyoutOffsetFraction
+    return fadeIn(nexusTween(200)) + slideInVertically(nexusTween(260)) { ((if (fromTop) -it else it) * f).toInt() }
 }
 
 @Composable @ReadOnlyComposable
@@ -206,16 +210,18 @@ fun isDarkTheme(settings: NexusSettings): Boolean = when (settings.themeMode) {
 
 @Composable
 fun NexusTheme(settings: NexusSettings = NexusSettings(), content: @Composable () -> Unit) {
-    val dark = isDarkTheme(settings)
-    val tokens = remember(dark, settings.accent) { nexusColors(dark, settings.accent.argb) }
+    val spec = com.nexus.desktop.ui.themes.ThemeSpecs.forId(settings.animeTheme)
+    val dark = spec.forceDark ?: isDarkTheme(settings)
+    val tokens = remember(dark, settings.accent, spec) { spec.palette(nexusColors(dark, settings.accent.argb)) }
+    val typography = remember(spec) { spec.typography(NexusTypography) }
     val colors = if (dark) darkColorScheme(
         primary = tokens.accent,
         onPrimary = tokens.onAccent,
         secondary = tokens.accent,
-        surface = Color(0xFF202020),
+        surface = tokens.panel,
         onSurface = tokens.text,
         onSurfaceVariant = tokens.textSecondary,
-        surfaceContainer = Color(0xFF2B2B2B),
+        surfaceContainer = tokens.cardSolid,
         surfaceContainerHigh = Color(0xFF2E2E2E),
         surfaceContainerHighest = Color(0xFF333333),
         outline = Color(0x33FFFFFF),
@@ -237,7 +243,7 @@ fun NexusTheme(settings: NexusSettings = NexusSettings(), content: @Composable (
         error = Color(0xFFC42B1C),
         background = Color.White,
     )
-    CompositionLocalProvider(LocalNexusSettings provides settings, LocalNexusColors provides tokens) {
-        MaterialTheme(colorScheme = colors, typography = NexusTypography, content = content)
+    CompositionLocalProvider(LocalNexusSettings provides settings, LocalNexusColors provides tokens, com.nexus.desktop.ui.themes.LocalThemeSpec provides spec) {
+        MaterialTheme(colorScheme = colors, typography = typography, content = content)
     }
 }

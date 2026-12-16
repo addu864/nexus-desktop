@@ -60,7 +60,7 @@ fun Switcher(targets: List<SwitchTarget>, selected: Int, onSelect: (SwitchTarget
                     when (t) {
                         is SwitchTarget.Window -> {
                             val kind = remember(t.title) { com.nexus.desktop.domain.WindowKind.entries.firstOrNull { it.title == t.title } }
-                            FIcon(if (kind != null) windowIcon(kind) else com.nexus.desktop.ui.theme.FluentIcons.Window, null, size = 36.dp, tint = Nx.accent)
+                            FIcon(if (kind != null) themedWindowIcon(kind) else com.nexus.desktop.ui.theme.FluentIcons.Window, null, size = 36.dp, tint = Nx.accent)
                             Spacer(Modifier.height(6.dp))
                             Text(t.title, color = Nx.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("Nexus window", color = Nx.textSecondary, fontSize = 10.sp)

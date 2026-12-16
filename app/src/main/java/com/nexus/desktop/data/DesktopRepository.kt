@@ -128,6 +128,41 @@ class DesktopRepository(private val context: Context) {
         return true
     }
 
+    /** Each anime theme remembers its own wallpaper (one of its artworks or a custom picture). */
+    val themeWallpapers: Flow<Map<String, WallpaperChoice>> = store.data.map { prefs ->
+        prefs.asMap().mapNotNull { (k, v) ->
+            if (k.name.startsWith(THEME_WP_PREFIX) && v is String) k.name.removePrefix(THEME_WP_PREFIX) to WallpaperChoice.decode(v) else null
+        }.toMap()
+    }.distinctUntilChanged()
+
+    suspend fun setThemeArt(themeId: String, index: Int) {
+        store.edit { it[stringPreferencesKey(THEME_WP_PREFIX + themeId)] = WallpaperChoice.encode(WallpaperChoice.ThemeArt(themeId, index)) }
+        themeImageDir(themeId).listFiles()?.forEach { it.delete() }
+    }
+
+    /**
+     * Custom wallpaper for a theme, from the photo picker or the system file picker (SAF).
+     * A persistable read grant is kept when the source offers one, and the image is also copied
+     * into private storage so it keeps working even if the original is moved or the grant is lost.
+     */
+    suspend fun setThemeImage(themeId: String, uri: Uri): Boolean {
+        runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val dir = themeImageDir(themeId)
+        val target = withContext(Dispatchers.IO) {
+            runCatching {
+                dir.mkdirs()
+                val file = File(dir, "custom_" + System.currentTimeMillis())
+                context.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+                file
+            }.getOrNull()
+        } ?: return false
+        store.edit { it[stringPreferencesKey(THEME_WP_PREFIX + themeId)] = WallpaperChoice.encode(WallpaperChoice.Image(target.absolutePath)) }
+        withContext(Dispatchers.IO) { dir.listFiles()?.forEach { if (it != target) it.delete() } }
+        return true
+    }
+
+    private fun themeImageDir(themeId: String) = File(File(context.filesDir, "theme_wallpapers"), themeId.filter { it.isLetterOrDigit() || it == '_' })
+
     private suspend fun deleteImagesExcept(keep: File?) = withContext(Dispatchers.IO) {
         File(context.filesDir, "wallpapers").listFiles()?.forEach { if (it != keep) it.delete() }
     }
@@ -139,5 +174,6 @@ class DesktopRepository(private val context: Context) {
         val KEY_PINNED = stringPreferencesKey("taskbar_pinned")
         val KEY_WALLPAPER = stringPreferencesKey("wallpaper")
         val KEY_FAVOURITES = stringPreferencesKey("start_favourites")
+        const val THEME_WP_PREFIX = "theme_wallpaper_"
     }
 }

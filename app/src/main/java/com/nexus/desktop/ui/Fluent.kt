@@ -111,7 +111,8 @@ fun AcrylicSurface(
             }
         }
         Box(Modifier.matchParentSize().background(if (showBlur || s.transparency > 0f) tint else tint.copy(alpha = 1f)))
-        if (border) Box(Modifier.matchParentSize().border(1.dp, stroke, shape))
+        val chromeBorder = com.nexus.desktop.ui.themes.LocalThemeSpec.current.chrome.panelBorder
+        if (border) Box(Modifier.matchParentSize().then(if (chromeBorder != null) Modifier.border(1.dp, chromeBorder, shape) else Modifier.border(1.dp, stroke, shape)))
         content()
     }
 }
@@ -237,4 +238,23 @@ fun StartGlyph(modifier: Modifier = Modifier.size(22.dp), accent: Color = Nx.acc
         drawCircle(Color.White, radius = r * 0.36f, center = c, style = Stroke(r * 0.17f))
         drawCircle(Color.White, radius = r * 0.1f, center = Offset(c.x + r * 0.36f, c.y - r * 0.36f))
     }
+}
+
+
+/** Theme hook: a glass plate behind app icons when the theme asks for one (e.g. One Piece-inspired). */
+@Composable
+fun IconPlate(iconSize: Dp, content: @Composable () -> Unit) {
+    val spec = com.nexus.desktop.ui.themes.LocalThemeSpec.current
+    if (!spec.chrome.iconPlate) {
+        Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) { content() }
+        return
+    }
+    val shape = spec.shapes.medium
+    val accent = Nx.accent
+    Box(
+        Modifier.size(iconSize + iconSize / 3).clip(shape)
+            .background(Brush.radialGradient(listOf(Color(0x5A1F5C8A), Color(0x660A1C33))))
+            .border(1.dp, Brush.linearGradient(listOf(accent.copy(alpha = 0.6f), accent.copy(alpha = 0.1f))), shape),
+        contentAlignment = Alignment.Center,
+    ) { Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) { content() } }
 }

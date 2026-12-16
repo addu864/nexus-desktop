@@ -101,6 +101,11 @@ class TaskbarCallbacks(
     val clock: () -> Unit,
 )
 
+/** Window icon for the current theme (falls back to the Fluent glyph). */
+@Composable
+fun themedWindowIcon(kind: WindowKind): androidx.compose.ui.graphics.vector.ImageVector =
+    com.nexus.desktop.ui.themes.LocalThemeSpec.current.icons.window(kind) ?: windowIcon(kind)
+
 fun windowIcon(kind: WindowKind) = when (kind) {
     WindowKind.Files -> FluentIcons.Folder
     WindowKind.Notes -> FluentIcons.Note
@@ -129,16 +134,20 @@ fun Taskbar(
             .height(TaskbarHeight)
             .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
-        AcrylicSurface(Modifier.fillMaxSize(), shape = RoundedCornerShape(10.dp), tint = TaskbarColor, elevation = 12.dp) {
+        val spec = com.nexus.desktop.ui.themes.LocalThemeSpec.current
+        AcrylicSurface(Modifier.fillMaxSize(), shape = spec.shapes.large, tint = TaskbarColor, elevation = 12.dp) {
+            spec.chrome.taskbarAccent?.let { brush ->
+                Box(Modifier.align(if (atTop) Alignment.BottomCenter else Alignment.TopCenter).fillMaxWidth(0.7f).height(1.5.dp).background(brush))
+            }
             BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
                 val compact = maxWidth < 520.dp
                 val maxApps = TaskbarRules.maxAppButtons(maxWidth.value)
                 val group: @Composable () -> Unit = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         for (kind in TaskbarRules.systemButtons(compact)) when (kind) {
-                            TaskbarItemKind.Start -> TaskbarButton("Start", open.start, TaskbarPill.None, callbacks.start) { StartGlyph(Modifier.size(22.dp)) }
-                            TaskbarItemKind.Search -> TaskbarButton("Search", open.search, TaskbarPill.None, callbacks.search) { FIcon(FluentIcons.Search, null, size = 20.dp) }
-                            TaskbarItemKind.TaskView -> TaskbarButton("Task View", open.taskView, TaskbarPill.None, callbacks.taskView) { FIcon(FluentIcons.TaskView, null, size = 20.dp) }
+                            TaskbarItemKind.Start -> TaskbarButton("Start", open.start, TaskbarPill.None, callbacks.start) { spec.icons.StartButton(Modifier, 22.dp) }
+                            TaskbarItemKind.Search -> TaskbarButton("Search", open.search, TaskbarPill.None, callbacks.search) { FIcon(spec.icons.search() ?: FluentIcons.Search, null, size = 20.dp) }
+                            TaskbarItemKind.TaskView -> TaskbarButton("Task View", open.taskView, TaskbarPill.None, callbacks.taskView) { FIcon(spec.icons.taskView() ?: FluentIcons.TaskView, null, size = 20.dp) }
                         }
                         apps.take(maxApps).forEach { TaskbarAppButton(it, actions) }
                         windows.take((maxApps - apps.size).coerceAtLeast(2)).forEach { w ->
@@ -180,7 +189,7 @@ private fun Pill(pill: TaskbarPill, modifier: Modifier) {
     if (pill == TaskbarPill.None) return
     val w by animateDpAsState(if (pill == TaskbarPill.Focused) 16.dp else 6.dp, nexusTween(180), label = "pill")
     Box(modifier.size(width = w, height = 3.dp).clip(RoundedCornerShape(2.dp))
-        .background(if (pill == TaskbarPill.Focused) Nx.accent else Nx.textTertiary))
+        .background(if (pill == TaskbarPill.Focused) Nx.accent else (com.nexus.desktop.ui.themes.LocalThemeSpec.current.chrome.runningPill?.copy(alpha = 0.75f) ?: Nx.textTertiary)))
 }
 
 /** Real app: pinned or recently active. The pill only shows when Nexus has an honest activity hint. */
@@ -228,7 +237,7 @@ private fun TaskbarWindowButton(w: NexusWindow, focusedId: Int?, a: TaskbarWindo
     val minimized = w.state == WindowState.Minimized
     Box(Modifier.onSecondaryClick { menuOpen = true }.pointerInput(w.id) { detectTapGestures(onLongPress = { menuOpen = true }, onTap = { a.click(w.id) }) }) {
         TaskbarButton(w.title + " window" + if (minimized) ", minimized" else "", false, TaskbarRules.windowPill(w, focusedId), { a.click(w.id) }) {
-            FIcon(windowIcon(w.kind), null, size = 20.dp, tint = Nx.accent)
+            FIcon(themedWindowIcon(w.kind), null, size = 20.dp, tint = Nx.accent)
         }
         NxDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             MenuHeader(w.title, "Nexus window")
@@ -303,7 +312,7 @@ private fun ClockButton(selected: Boolean, compact: Boolean, onClick: () -> Unit
     Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Clock, $time, $date" }) {
         SubtleButton(onClick, Modifier.height(40.dp), selected = selected, contentPadding = PaddingValues(horizontal = 8.dp)) {
             Column(horizontalAlignment = Alignment.End) {
-                Text(time, color = Nx.text, style = MaterialTheme.typography.bodySmall)
+                Text(time, color = com.nexus.desktop.ui.themes.LocalThemeSpec.current.chrome.clockTime ?: Nx.text, style = MaterialTheme.typography.bodySmall)
                 if (!compact) Text(date, color = Nx.text, style = MaterialTheme.typography.bodySmall)
             }
         }

@@ -54,6 +54,7 @@ object SettingsMapping {
         SettingsPage.BluetoothDevices -> listOf(SystemLink.Bluetooth, SystemLink.Input, SystemLink.Nfc)
         SettingsPage.NetworkInternet -> listOf(SystemLink.InternetPanel, SystemLink.Wifi, SystemLink.Airplane, SystemLink.Vpn, SystemLink.DataUsage)
         SettingsPage.Personalization -> listOf(SystemLink.Display)
+        SettingsPage.AnimeThemes -> listOf(SystemLink.Display)
         SettingsPage.Apps -> listOf(SystemLink.AllApps, SystemLink.DefaultApps, SystemLink.HomeApp)
         SettingsPage.Accounts -> listOf(SystemLink.Accounts)
         SettingsPage.Accessibility -> listOf(SystemLink.Accessibility, SystemLink.Captions, SystemLink.Display)

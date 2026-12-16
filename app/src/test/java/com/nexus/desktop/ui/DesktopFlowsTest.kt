@@ -85,4 +85,18 @@ class DesktopFlowsTest {
         rule.waitForIdle()
         rule.onNodeWithText("Refresh").assertDoesNotExist()
     }
+
+    @Test fun animeThemesPageSwitchesThemeLive() {
+        openFromStart("Settings")
+        rule.onNodeWithContentDescription("Anime Themes").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Jujutsu Kaisen-inspired, coming soon", substring = true).performScrollTo().assertExists()
+        rule.onNodeWithContentDescription("One Piece-inspired", substring = true).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("One Piece-inspired, in use", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Switch back to standard Nexus")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Switch back to standard Nexus").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Nexus (standard), in use", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
 }

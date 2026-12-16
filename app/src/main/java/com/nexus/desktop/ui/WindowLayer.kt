@@ -224,7 +224,7 @@ private fun TitleBar(
             .padding(start = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FIcon(windowIcon(win.kind), null, size = 16.dp, tint = if (focused) Nx.accent else Nx.textTertiary)
+        FIcon(themedWindowIcon(win.kind), null, size = 16.dp, tint = if (focused) Nx.accent else Nx.textTertiary)
         Spacer(Modifier.width(10.dp))
         Text(win.title, color = if (focused) Nx.text else Nx.textTertiary, style = MaterialTheme.typography.bodySmall,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

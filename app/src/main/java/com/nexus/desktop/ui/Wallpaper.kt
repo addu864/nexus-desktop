@@ -39,6 +39,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
@@ -107,13 +110,30 @@ fun PresetArt(index: Int, modifier: Modifier = Modifier) {
     Canvas(modifier.background(presetBrush(index))) { drawWallpaperArt(p.art, p.artColors.map { Color(it) }) }
 }
 
+/** User name and initial for wallpapers that use them (the wanted poster). */
+val LocalWallpaperContext = androidx.compose.runtime.staticCompositionLocalOf { com.nexus.desktop.ui.themes.WallpaperContext("Nexus user", "N", null) }
+
+/** An anime theme's procedural wallpaper, drawn at the real size (any resolution or aspect ratio). */
+@Composable
+fun ThemeArtLayer(themeId: String, index: Int, modifier: Modifier = Modifier) {
+    val spec = com.nexus.desktop.ui.themes.ThemeSpecs.forId(themeId)
+    val art = spec.wallpapers.getOrNull(index) ?: spec.wallpapers.firstOrNull()
+    val base = LocalWallpaperContext.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val ctx = remember(base, measurer) { com.nexus.desktop.ui.themes.WallpaperContext(base.userName, base.initial, measurer) }
+    if (art == null) { Box(modifier.background(Color.Black)); return }
+    Canvas(modifier) { art.draw(this, ctx) }
+}
+
 @Composable
 fun WallpaperLayer(choice: WallpaperChoice?, modifier: Modifier = Modifier, dim: Boolean = true) {
     val s = LocalNexusSettings.current
-    Box(modifier.fillMaxSize()) {
+    // Own render layer: the wallpaper is re-drawn only when it changes, not when UI above it does.
+    Box(modifier.fillMaxSize().graphicsLayer()) {
         when (choice) {
             null -> Box(Modifier.fillMaxSize().background(Color.Black))
             is WallpaperChoice.Preset -> PresetArt(choice.index, Modifier.fillMaxSize())
+            is WallpaperChoice.ThemeArt -> ThemeArtLayer(choice.themeId, choice.index, Modifier.fillMaxSize())
             is WallpaperChoice.Image -> {
                 var failed by remember(choice.path) { mutableStateOf(false) }
                 Box(Modifier.fillMaxSize().background(if (s.wallpaperFit == WallpaperFit.Fit) SolidColor(Color.Black) else presetBrush(0))) {
@@ -121,7 +141,8 @@ fun WallpaperLayer(choice: WallpaperChoice?, modifier: Modifier = Modifier, dim:
                         AsyncImage(
                             model = ImageRequest.Builder(LocalContext.current).data(File(choice.path)).crossfade(s.animations).build(),
                             contentDescription = null,
-                            contentScale = if (s.wallpaperFit == WallpaperFit.Fit) ContentScale.Fit else ContentScale.Crop,
+                            // Theme custom pictures are always centre-cropped to fill any aspect ratio.
+                            contentScale = if (s.wallpaperFit == WallpaperFit.Fit && !choice.path.contains("/theme_wallpapers/")) ContentScale.Fit else ContentScale.Crop,
                             onError = { failed = true },
                             // Blur needs Android 12+; on older versions this is a no-op.
                             modifier = Modifier.fillMaxSize().then(if (s.wallpaperBlur > 0.5f) Modifier.blur(s.wallpaperBlur.dp) else Modifier),
@@ -141,7 +162,24 @@ fun WallpaperPickerDialog(
     onPreset: (Int) -> Unit,
     onImage: (android.net.Uri) -> Unit,
     onDismiss: () -> Unit,
+    themeId: String = com.nexus.desktop.domain.themes.ThemeIds.FLUENT,
+    themeCurrent: WallpaperChoice? = null,
+    onThemeArt: (Int) -> Unit = {},
+    onThemeImage: (android.net.Uri) -> Unit = {},
 ) {
+    if (themeId != com.nexus.desktop.domain.themes.ThemeIds.FLUENT) {
+        Dialog(onDismissRequest = onDismiss) {
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 520.dp)) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Theme wallpaper", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(12.dp))
+                    ThemeWallpaperGrid(themeId, themeCurrent, { onThemeArt(it); onDismiss() }, { onThemeImage(it); onDismiss() })
+                    TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Close") }
+                }
+            }
+        }
+        return
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) { onImage(uri); onDismiss() }
     }
@@ -174,6 +212,50 @@ fun WallpaperPickerDialog(
                 ) { Text("Choose from photos") }
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Close") }
             }
+        }
+    }
+}
+
+
+/**
+ * An anime theme's wallpapers plus "Custom wallpaper": any picture from the photo picker or the
+ * system file picker (SAF). Custom pictures are centre-cropped and the themed glass UI stays on top.
+ */
+@Composable
+fun ThemeWallpaperGrid(themeId: String, current: WallpaperChoice?, onArt: (Int) -> Unit, onImage: (android.net.Uri) -> Unit) {
+    val spec = com.nexus.desktop.ui.themes.ThemeSpecs.forId(themeId)
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) onImage(uri) }
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) onImage(uri) }
+    val selectedIndex = (current as? WallpaperChoice.ThemeArt)?.index ?: if (current == null) 0 else -1
+    val nx = com.nexus.desktop.ui.theme.LocalNexusColors.current
+    Column {
+        spec.wallpapers.indices.chunked(3).forEach { rowIdx ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                rowIdx.forEach { i ->
+                    val selected = i == selectedIndex
+                    Box(
+                        Modifier.weight(1f).aspectRatio(1.5f).clip(spec.shapes.medium)
+                            .border(if (selected) 2.dp else 1.dp, if (selected) nx.accent else nx.stroke, spec.shapes.medium)
+                            .clickable { onArt(i) }
+                            .semantics { contentDescription = spec.wallpapers[i].name + " wallpaper" },
+                        contentAlignment = Alignment.BottomStart,
+                    ) {
+                        ThemeArtLayer(themeId, i, Modifier.matchParentSize())
+                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))))
+                        Text(spec.wallpapers[i].name, color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(6.dp))
+                    }
+                }
+                repeat(3 - rowIdx.size) { Spacer(Modifier.weight(1f)) }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        val custom = current is WallpaperChoice.Image
+        Text(if (custom) "Custom wallpaper: in use" else "Custom wallpaper", color = nx.text, style = MaterialTheme.typography.titleSmall)
+        Text("Use any picture from your phone. It's centre-cropped to fit the screen and the theme's glass panels stay on top.",
+            color = nx.textSecondary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Choose photo") }
+            TextButton(onClick = { file.launch(arrayOf("image/*")) }) { Text("Browse files") }
         }
     }
 }

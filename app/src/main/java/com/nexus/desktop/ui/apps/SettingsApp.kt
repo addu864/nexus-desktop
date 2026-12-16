@@ -98,6 +98,7 @@ data class SettingsEnv(
     val writeSettings: Boolean,
     val profile: LocalProfile,
     val apps: List<AppEntry>,
+    val themeWallpapers: Map<String, com.nexus.desktop.domain.WallpaperChoice> = emptyMap(),
 )
 
 /** Everything the Settings window needs. */
@@ -117,6 +118,8 @@ class SettingsCallbacks(
     val requestAllFiles: () -> Unit = {},
     val openShortcuts: () -> Unit = {},
     val deviceInfo: () -> DeviceInfo = { DeviceInfo(emptyList()) },
+    val setThemeArt: (String, Int) -> Unit = { _, _ -> },
+    val setThemeImage: (String, Uri) -> Unit = { _, _ -> },
 )
 
 fun pageIcon(p: SettingsPage): ImageVector = when (p) {
@@ -124,6 +127,7 @@ fun pageIcon(p: SettingsPage): ImageVector = when (p) {
     SettingsPage.BluetoothDevices -> FluentIcons.Bluetooth
     SettingsPage.NetworkInternet -> FluentIcons.Globe
     SettingsPage.Personalization -> FluentIcons.PaintBrush
+    SettingsPage.AnimeThemes -> FluentIcons.Star
     SettingsPage.Apps -> FluentIcons.AppsList
     SettingsPage.Accounts -> FluentIcons.Person
     SettingsPage.Accessibility -> FluentIcons.Accessibility
@@ -180,6 +184,7 @@ fun SettingsApp(
                     SettingsPage.BluetoothDevices -> DevicesPage(env, cb)
                     SettingsPage.NetworkInternet -> NetworkPage(env)
                     SettingsPage.Personalization -> PersonalizationPage(s, cb)
+                    SettingsPage.AnimeThemes -> AnimeThemesPage(s, env, cb)
                     SettingsPage.Apps -> AppsPage(s, env, cb)
                     SettingsPage.Accounts -> AccountsPage(env.profile, cb)
                     SettingsPage.Accessibility -> AccessibilityPage(s, cb)
@@ -490,6 +495,75 @@ private fun PrivacyPage(env: SettingsEnv, cb: SettingsCallbacks) {
 }
 
 @Composable
+private fun AnimeThemesPage(s: NexusSettings, env: SettingsEnv, cb: SettingsCallbacks) {
+    val current = s.animeTheme
+    val isAnime = current != com.nexus.desktop.domain.themes.ThemeIds.FLUENT
+    Text("Nexus Anime Worlds: complete looks for the whole desktop (wallpapers, glass panels, taskbar, Start, icons and motion). Switching is instant and remembered.",
+        color = Nx.textSecondary, style = MaterialTheme.typography.bodySmall)
+    SettingsSection("Themes") {
+        com.nexus.desktop.domain.themes.ThemeRegistry.all.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { slot -> ThemeCard(slot, slot.id == current, Modifier.weight(1f)) { cb.update { it.copy(animeTheme = slot.id) } } }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+    if (isAnime) {
+        SettingsSection("Wallpaper") {
+            ThemeWallpaperGridHost(current, env.themeWallpapers[current], { cb.setThemeArt(current, it) }, { cb.setThemeImage(current, it) })
+        }
+        FluentButton({ cb.update { it.copy(animeTheme = com.nexus.desktop.domain.themes.ThemeIds.FLUENT) } }) {
+            Text("Switch back to standard Nexus", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    SettingsSection("About anime themes") {
+        Text(com.nexus.desktop.domain.themes.ThemeRegistry.FAN_MADE_NOTE, color = Nx.textSecondary, style = MaterialTheme.typography.bodySmall)
+        Text("Your standard wallpaper, accent colour and light/dark choice are kept and come back when you switch to standard Nexus.",
+            color = Nx.textTertiary, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun ThemeWallpaperGridHost(themeId: String, current: com.nexus.desktop.domain.WallpaperChoice?, onArt: (Int) -> Unit, onImage: (Uri) -> Unit) =
+    com.nexus.desktop.ui.ThemeWallpaperGrid(themeId, current, onArt, onImage)
+
+@Composable
+private fun ThemeCard(slot: com.nexus.desktop.domain.themes.ThemeSlot, selected: Boolean, modifier: Modifier, onUse: () -> Unit) {
+    val available = slot.availability == com.nexus.desktop.domain.themes.ThemeAvailability.Available
+    val shape = FluentCorner
+    Column(
+        modifier.clip(shape).background(Nx.card).border(if (selected) 2.dp else 1.dp, if (selected) Nx.accent else Nx.stroke, shape)
+            .then(if (available && !selected) Modifier.clickable(onClick = onUse) else Modifier)
+            .semantics(mergeDescendants = true) { contentDescription = slot.title + if (!available) ", coming soon" else if (selected) ", in use" else "" },
+    ) {
+        Box(Modifier.fillMaxWidth().height(92.dp)) {
+            when {
+                slot.id == com.nexus.desktop.domain.themes.ThemeIds.FLUENT -> com.nexus.desktop.ui.PresetArt(com.nexus.desktop.domain.WallpaperPresets.FIRST_ART, Modifier.fillMaxSize())
+                available -> com.nexus.desktop.ui.ThemeArtLayer(slot.id, 1, Modifier.fillMaxSize())
+                else -> Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF15171C), Color(0xFF23262E)))), contentAlignment = Alignment.Center) {
+                    FIcon(FluentIcons.LockClosed, null, size = 22.dp, tint = Color.White.copy(alpha = 0.55f))
+                }
+            }
+            if (!available) Text("COMING SOON", color = Color.White, style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(FluentCornerSmall).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 6.dp, vertical = 2.dp))
+            if (selected) Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).clip(CircleShape).background(Nx.accent), contentAlignment = Alignment.Center) {
+                FIcon(FluentIcons.Checkmark, null, size = 14.dp, tint = Nx.onAccent)
+            }
+        }
+        Column(Modifier.padding(10.dp)) {
+            Text(slot.title, color = if (available) Nx.text else Nx.textSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(slot.tagline, color = Nx.textTertiary, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+            Spacer(Modifier.height(6.dp))
+            when {
+                selected -> Text("In use", color = Nx.accent, style = MaterialTheme.typography.labelMedium)
+                available -> Text("Use theme", color = Nx.accent, style = MaterialTheme.typography.labelMedium)
+                else -> Text("Not available yet", color = Nx.textTertiary, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
 private fun AboutPage(cb: SettingsCallbacks) {
     var tick by remember { mutableIntStateOf(0) }
     val info = remember(tick) { cb.deviceInfo() }
@@ -500,6 +574,8 @@ private fun AboutPage(cb: SettingsCallbacks) {
     SettingsSection("Nexus Desktop") {
         Text("An original, Windows 11-inspired launcher for Android. Not affiliated with Microsoft. Uses the Selawik font (SIL OFL 1.1) and Fluent UI System Icons (MIT); the Start glyph and wallpapers are original.",
             color = Nx.textSecondary, style = MaterialTheme.typography.bodySmall)
+        Text(com.nexus.desktop.domain.themes.ThemeRegistry.FAN_MADE_NOTE, color = Nx.textSecondary, style = MaterialTheme.typography.bodySmall)
+        Text("Edition: " + com.nexus.desktop.Edition.name + " · version " + com.nexus.desktop.BuildConfig.VERSION_NAME, color = Nx.textTertiary, style = MaterialTheme.typography.labelSmall)
     }
 }
 

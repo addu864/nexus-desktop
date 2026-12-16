@@ -6,6 +6,7 @@ enum class SettingsPage(val title: String, val keywords: List<String>) {
     BluetoothDevices("Bluetooth & devices", listOf("bluetooth", "devices", "mouse", "keyboard", "printer", "nfc")),
     NetworkInternet("Network & internet", listOf("wifi", "wi-fi", "network", "internet", "mobile data", "airplane", "vpn", "ethernet", "hotspot")),
     Personalization("Personalization", listOf("theme", "dark", "light", "accent", "colour", "color", "wallpaper", "background", "taskbar", "transparency", "animations", "icons", "desktop", "clock", "export", "import", "reset", "font")),
+    AnimeThemes("Anime Themes", listOf("anime", "theme", "one piece", "pirate", "ocean", "wanted", "straw hat", "nexus anime worlds", "jujutsu kaisen", "my hero academia", "solo leveling", "custom wallpaper")),
     Apps("Apps", listOf("installed apps", "app info", "uninstall", "default apps", "open in window", "freeform", "recent apps")),
     Accounts("Accounts", listOf("profile", "name", "avatar", "picture", "account", "user", "sign in")),
     Accessibility("Accessibility", listOf("text size", "contrast", "screen reader", "talkback", "magnification", "keyboard shortcuts", "motion")),

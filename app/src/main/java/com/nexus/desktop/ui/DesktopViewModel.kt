@@ -280,6 +280,15 @@ class DesktopViewModel(application: Application) : AndroidViewModel(application)
 
     fun setPresetWallpaper(index: Int) = viewModelScope.launch { desktop.setPresetWallpaper(index) }
 
+    val themeWallpapers: StateFlow<Map<String, WallpaperChoice>> =
+        desktop.themeWallpapers.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    fun setThemeArt(themeId: String, index: Int) = viewModelScope.launch { desktop.setThemeArt(themeId, index) }
+
+    fun setThemeImage(themeId: String, uri: Uri) = viewModelScope.launch {
+        if (!desktop.setThemeImage(themeId, uri)) toast("Couldn't read that image")
+    }
+
     fun setImageWallpaper(uri: Uri) = viewModelScope.launch {
         if (!desktop.setImageWallpaper(uri)) toast("Couldn't read that image")
     }
