@@ -54,3 +54,10 @@ Android may kill Nexus in the background. On return:
 - **Theme:** "Use system setting" follows the device dark theme live.
 - **Bluetooth state** on Android 12+ is read without the `BLUETOOTH_CONNECT` permission where possible; when the system hides it, the tray shows "Unavailable" and links to Bluetooth settings.
 - **Connected input devices** (Settings › Bluetooth & devices) lists external keyboards, mice, touchpads and controllers reported by `InputManager`.
+
+## v1.2.0 notes
+- Anime themes work on Android 10+ (minSdk 29). Theme wallpapers are drawn in code at the screen's real size, so they fit phones, tablets, foldables and external displays in any orientation.
+- The glass panels use a real blur on Android 12+. Android 10–11 get a nearly opaque tint so text stays readable over busy wallpapers such as the wanted poster.
+- Custom theme wallpapers use the system photo picker (Android 11+ through the Play-services backport, otherwise the document picker) or SAF *Browse files*.
+- Lite edition: on Android 11+ File Explorer works only with folders you pick (SAF). Brightness dims only the Nexus window, and usage hints and the media card aren't available.
+- Verified on the Android 11 emulator (2560×1800, 320 dpi): theme switching, Start, Quick Settings, File Explorer, desktop menu, wallpaper picker and persistence after a force-stop.

@@ -36,7 +36,27 @@
 | Media card | Opt-in | Reading other apps' media sessions requires Notification access. Nexus reads no notification content. |
 | Shut down / Restart / Sleep / Lock | Not offered | Apps can't power off, reboot or lock the device without root or a device-admin/accessibility service. The power menu holds only real actions. |
 | Task View with other apps' windows | Hints only | Android doesn't give launchers other apps' tasks or thumbnails; Task View shows Nexus windows and recently opened apps. |
-| Blur (acrylic) | Android 12+ | `RenderEffect` blur needs API 31; Android 10–11 get a translucent tint. |
+| Blur (acrylic) | Android 12+ | `RenderEffect` blur needs API 31; Android 10–11 get a nearly opaque tint so text stays readable. |
 | File Explorer: Downloads root, Android/data | Limited | SAF won't grant the Downloads root or Android/data on Android 11+; All files access is optional and explained. |
 | Pairing Bluetooth devices, changing accounts | Deep link only | These are system-only operations; the Settings app opens the matching system screens. |
 | Desktop "New › Folder/Shortcut" | Not offered | Desktop icons are app shortcuts; Android has no desktop folder concept to create there. |
+
+## v1.2.0 additions
+
+| Feature | Status | Why |
+|---|---|---|
+| Anime theme on third-party app icons | Framed, not redrawn | Android gives launchers each app's own icon. The One Piece-inspired theme puts it on a gold-edged glass plate; only Nexus's own windows get nautical icons. |
+| Theme sounds | Not shipped | `ThemeSpec` has a sound slot, but no original sound set is included yet. The themes are silent. |
+| Custom wallpaper URI permission | Best effort plus a private copy | Some providers don't offer persistable grants, so Nexus also copies the picked image into its private storage. |
+| Wallpaper dialogs show Android's navigation bar | Cosmetic | Dialog windows aren't covered by the activity's immersive mode on every Android version. |
+
+## Play Protect
+
+Google Play Protect sometimes warns about or blocks sideloaded launchers, especially ones that ask for **All files access** (`MANAGE_EXTERNAL_STORAGE`), **Usage access** (`PACKAGE_USAGE_STATS`), a **notification listener** or **Modify system settings** (`WRITE_SETTINGS`), and apps signed with a debug key. Nexus never requests these at install time; each one is optional and explained in Settings › Privacy & security. If Play Protect still gets in the way:
+
+1. **Install the lite edition** (`NexusDesktop-v1.2.0-lite.apk`). It removes all four permissions from the manifest. In lite, the brightness slider dims only the Nexus window, File Explorer uses folders you pick (SAF) instead of All files access, the taskbar's usage hints and the media card are hidden, and Settings explains what's missing.
+2. **Use a release-signed APK.** Since v1.2.0 the release APKs are signed with a dedicated Nexus release key, which installers trust more than a debug key. Updates must be signed with the same key, so don't mix debug and release builds without uninstalling.
+3. If a warning still appears, tap **More details › Install anyway** (the wording varies by Android version and OEM). If a scan blocks the install, you can turn off *Scan apps with Play Protect* in Play Store › Profile › Play Protect › Settings, install, and then turn it back on.
+4. You can send the APK to Google for review from the same Play Protect dialog. Nexus collects no data and has no network code beyond reading connection state.
+
+The full and lite editions share the package name and signing key, so you can install one over the other without losing settings.

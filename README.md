@@ -4,6 +4,23 @@ A Windows 11-inspired desktop shell for Android: a native Kotlin + Jetpack Compo
 
 > Nexus Desktop is an independent project. It isn't affiliated with or endorsed by Microsoft. It uses no Microsoft logos, wallpapers or Segoe UI: the font is **Selawik** (SIL OFL 1.1), the icons are **Fluent UI System Icons** (MIT), and the Start glyph and wallpapers are original. See [NOTICE.md](NOTICE.md).
 
+## What's new in v1.2.0 (One Piece Edition)
+- **Nexus Anime Worlds**: a theme system that restyles the whole desktop at once (palette, type, corner shapes, wallpapers, icon set, taskbar, Start, tray and clock, running pills and motion). Pick a theme under **Settings › Anime Themes**. It switches live with no restart and is remembered (DataStore). **Switch back to standard Nexus** returns to the Fluent look.
+- **One Piece-inspired theme** (phase 1): deep ocean blues with straw-hat gold and red, gold-edged glass panels, a straw-hat Start button, a spyglass search, a log-pose Task View, and nautical window icons (treasure map, logbook, compass, helm, anchor). App icons sit on glass plates, Start has a compass-rose motif, and panels move with a slower "swell" easing.
+- **Six original wallpapers**, all drawn procedurally at the screen's real size so they fit any resolution or aspect ratio: *Grand Line Dusk*, *Golden Caravel* (an original caravel with a sun-maned lion figurehead), *Straw Hat*, *Sun God* (a white and gold radiant burst), *Wanted* (a generic "WANTED / DEAD OR ALIVE" poster with your profile name, your initial under a straw-hat silhouette and a bounty worked out from your name; no portrait) and *Log Pose Chart*.
+- **Custom wallpaper in any theme**: under *Settings › Anime Themes › Wallpaper* (or *Change wallpaper…* on the desktop menu), use **Choose photo** (system photo picker) or **Browse files** (Storage Access Framework). Nexus keeps the URI permission when the provider allows it and also keeps a private copy, so the wallpaper survives reboots. The image is centre-cropped for any aspect ratio, and the theme's glass UI stays on top. Each theme remembers its own wallpaper.
+- **Coming soon**: Jujutsu Kaisen-inspired, My Hero Academia-inspired and Solo Leveling-inspired slots are shown but locked. Phase 2 will fill them in.
+- **Lite edition**: `NexusDesktop-v1.2.0-lite.apk` leaves out All files access, Usage access, the notification listener and *Modify system settings*. The features that need them are hidden or explained, so Play Protect and other installers are less likely to flag it. See [docs/LIMITATIONS.md](docs/LIMITATIONS.md#play-protect).
+- **Release signing**: release APKs are signed with a dedicated Nexus release key (RSA 4096), not a debug key.
+- **Fix**: the v1.1 freeze (ANR) when the desktop right-click menu or Settings was open. Compose's `Popup` polled its window position on every frame while it was open. Menus are now drawn inside the main window, so an open menu costs nothing while idle.
+
+> **Fan-made.** The anime themes are fan-made and not affiliated with or endorsed by Eiichiro Oda, Shueisha or Toei Animation (or the creators and publishers of any other series named here). Nexus Desktop contains no official artwork, character likenesses, logos, Jolly Rogers or series fonts. Every image is original and drawn in code.
+
+### Adding a theme
+1. Add a slot in `domain/themes/ThemeRegistry.kt` (`ThemeIds` plus `ThemeRegistry.all`), or flip an existing *Coming soon* slot to `Available`.
+2. Create a package `ui/themes/<name>/` with a palette, icons and procedural wallpapers, plus an object that implements `ThemeSpec` (`palette`, `typography`, `shapes`, `wallpapers`, `icons`, `chrome`, `motion` and optional `sounds`).
+3. Register it in `ThemeSpecs` (`ui/themes/ThemeSpec.kt`). `ThemeRegistryTest` checks that every available slot has a spec and that every title ends in "-inspired".
+
 ## What's new in v1.1.0 (Fluent redesign)
 - **Look**: light and dark themes (follow the system, or pick one under Settings › Personalization › Colors), 7 accent colours (Azure by default), acrylic panels (real background blur on Android 12+, translucent tint on Android 10–11), Selawik type, 4/8/12 dp rounded corners, and Fluent icons.
 - **Desktop**: labelled, draggable icons. The right-click / long-press menu offers icon size, labels, **Sort by name**, **Refresh** (re-reads the installed apps, the saved layout and permission state, with a short fade), File Explorer, Show desktop, wallpaper, Personalize and Display settings. There are 6 new original wallpapers ("Flow" is the default).
@@ -74,15 +91,16 @@ Permissions: nothing is requested at install. Optional, each explained in the ap
 ## Build
 Requirements: JDK 17+ (built here with JDK 21; the code targets Java 17) and the Android SDK (platform 35, build-tools 35). Put `sdk.dir` in `local.properties` or set `ANDROID_HOME`.
 ```
-./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk (~29 MB, unshrunk)
-./gradlew assembleOptimized      # app/build/outputs/apk/optimized/app-optimized.apk (~3 MB, R8, debug-signed)
-./gradlew assembleRelease        # app/build/outputs/apk/release/ (R8; unsigned unless you add a keystore)
-./gradlew testDebugUnitTest lintDebug   # JVM unit tests + Robolectric Compose UI tests, lint
+./gradlew assembleFullDebug       # app/build/outputs/apk/full/debug/app-full-debug.apk (~30 MB, unshrunk)
+./gradlew assembleFullRelease     # full edition, R8, signed with keystore.properties if present
+./gradlew assembleLiteRelease     # lite edition (no All files / Usage access / notification listener / WRITE_SETTINGS)
+./gradlew assembleFullOptimized   # R8, debug-signed
+./gradlew testFullDebugUnitTest lintFullDebug   # JVM unit tests + Robolectric Compose UI tests, lint
 ```
 Versions: AGP 8.7.3, Gradle 8.11.1 (wrapper), Kotlin 2.0.21 with the Compose compiler plugin, Compose BOM 2024.12.01, DataStore 1.1.1, Coil 2.7.0, Robolectric 4.14.1 (tests). minSdk 29 (Android 10), target/compileSdk 35. The project also opens directly in Android Studio.
 
 ### Signing a release
-No signing keys are included or generated. To sign `assembleRelease`, create a keystore once and keep it (and its passwords) safe; you need the same key for every future update:
+No signing keys are included or generated. To sign `assembleFullRelease` / `assembleLiteRelease`, create a keystore once and keep it (and its passwords) safe; you need the same key for every future update:
 ```
 keytool -genkeypair -v -keystore nexus-release.jks -alias nexus -keyalg RSA -keysize 4096 -validity 10000
 ```
@@ -93,13 +111,18 @@ storePassword=…
 keyAlias=nexus
 keyPassword=…
 ```
-or set `NEXUS_KEYSTORE`, `NEXUS_KEYSTORE_PASSWORD`, `NEXUS_KEY_ALIAS`, `NEXUS_KEY_PASSWORD`. A release-signed app can't be installed over the debug or optimized builds (different signature): uninstall those first.
+or set `NEXUS_KEYSTORE`, `NEXUS_KEYSTORE_PASSWORD`, `NEXUS_KEY_ALIAS`, `NEXUS_KEY_PASSWORD`. A release-signed app can't be installed over the debug or optimized builds (different signature): uninstall those first. The full and lite editions share the package name and key, so either one installs over the other.
 
 ### Tests
-`testDebugUnitTest` runs the pure logic tests (grid, favourites, window manager, taskbar hints, file rules and operations, shortcuts, settings JSON, clock, layout) and Robolectric UI tests that start the real `MainActivity` and drive Start, Nexus windows (open / minimize / restore / close), the switcher, Settings and quick settings.
+`testFullDebugUnitTest` (121 tests) runs the pure logic tests (grid, favourites, window manager, taskbar hints, file rules and operations, shortcuts, settings JSON, clock, layout) and Robolectric UI tests that start the real `MainActivity` and drive Start, Nexus windows (open / minimize / restore / close), the switcher, Settings and quick settings, the desktop menu, and live anime-theme switching. Theme registry and persistence tests check the slots, fallbacks and DataStore round trips.
 
 ## Install without building
-Download `NexusDesktop-v0.1.0-debug.apk` from the [v0.1.0-phase1 release](https://github.com/addu864/nexus-desktop/releases/tag/v0.1.0-phase1), open it on the phone and allow "Install unknown apps" for your browser or file manager when asked. It's a debug build signed with a debug key, so uninstall it before installing a build signed with a different key.
+Download an APK from the [v1.2.0 release](https://github.com/addu864/nexus-desktop/releases/tag/v1.2.0) and open it on the phone, allowing "Install unknown apps" for your browser or file manager when asked:
+- `NexusDesktop-v1.2.0.apk`: full edition, release-signed, R8.
+- `NexusDesktop-v1.2.0-lite.apk`: lite edition, release-signed, without the four sensitive permissions. Use it if Play Protect blocks the full one.
+- `NexusDesktop-v1.2.0-debug.apk`: unshrunk debug build, signed with a debug key.
+
+Builds signed with different keys can't update each other. Uninstall first when you switch between debug and release.
 
 ## Set as the default launcher
 1. Install: `adb install -r app/build/outputs/apk/debug/app-debug.apk`, or open the APK on the phone.
