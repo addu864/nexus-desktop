@@ -110,7 +110,13 @@ fun AcrylicSurface(
                 WallpaperLayer(backdrop.wallpaper, Modifier.blur(48.dp), dim = false)
             }
         }
-        Box(Modifier.matchParentSize().background(if (showBlur || s.transparency > 0f) tint else tint.copy(alpha = 1f)))
+        // Without a live blur (Android 10/11 or no wallpaper) a see-through tint makes text hard to read, so keep it nearly opaque.
+        val fill = when {
+            showBlur -> tint
+            s.transparency > 0f -> tint.copy(alpha = tint.alpha.coerceAtLeast(0.94f))
+            else -> tint.copy(alpha = 1f)
+        }
+        Box(Modifier.matchParentSize().background(fill))
         val chromeBorder = com.nexus.desktop.ui.themes.LocalThemeSpec.current.chrome.panelBorder
         if (border) Box(Modifier.matchParentSize().then(if (chromeBorder != null) Modifier.border(1.dp, chromeBorder, shape) else Modifier.border(1.dp, stroke, shape)))
         content()

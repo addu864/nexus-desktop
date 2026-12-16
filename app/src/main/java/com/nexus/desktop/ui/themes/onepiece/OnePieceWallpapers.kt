@@ -16,7 +16,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import com.nexus.desktop.domain.themes.Bounty
 import com.nexus.desktop.ui.themes.ThemeWallpaper
@@ -257,7 +256,13 @@ private fun DrawScope.wanted(ctx: WallpaperContext) {
         if (tm == null) return top + sizePx
         val style = TextStyle(color = ink, fontFamily = FontFamily.Serif, fontWeight = weight, fontSize = (sizePx / density).sp,
             letterSpacing = (spacing / density).sp, textAlign = TextAlign.Center)
-        val layout = tm.measure(s, style, constraints = Constraints(maxWidth = (pw * 0.88f).toInt()), maxLines = 1, softWrap = false)
+        val maxW = pw * 0.86f
+        var layout = tm.measure(s, style, maxLines = 1, softWrap = false)
+        if (layout.size.width > maxW) {
+            // Shrink to fit so long names and the headline never clip at any poster size.
+            val k = maxW / layout.size.width
+            layout = tm.measure(s, style.copy(fontSize = style.fontSize * k, letterSpacing = style.letterSpacing * k), maxLines = 1, softWrap = false)
+        }
         drawText(layout, topLeft = Offset(tl.x + (pw - layout.size.width) / 2, top))
         return top + layout.size.height
     }
@@ -271,7 +276,7 @@ private fun DrawScope.wanted(ctx: WallpaperContext) {
     drawRect(ink.copy(alpha = 0.8f), fl, frame, style = Stroke(pw * 0.008f))
     val fc = Offset(fl.x + frame.width / 2, fl.y + frame.height * 0.58f)
     drawCircle(ink.copy(alpha = 0.12f), frame.height * 0.34f, fc)
-    drawStrawHat(Offset(fc.x, fl.y + frame.height * 0.24f), frame.width * 0.46f, rim = ink.copy(alpha = 0.5f))
+    drawStrawHat(Offset(fc.x, fl.y + frame.height * 0.31f), frame.width * 0.40f, rim = ink.copy(alpha = 0.5f))
     if (tm != null) {
         val st = TextStyle(color = ink.copy(alpha = 0.85f), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = (frame.height * 0.36f / density).sp)
         val l = tm.measure(ctx.initial, st)

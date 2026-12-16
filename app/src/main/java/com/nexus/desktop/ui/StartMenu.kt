@@ -292,7 +292,7 @@ private fun Home(
             val pager = rememberPagerState { pages }
             val scope = rememberCoroutineScope()
             Column {
-                HorizontalPager(pager, Modifier.fillMaxWidth().height((rows * 84).dp)) { p ->
+                HorizontalPager(pager, Modifier.fillMaxWidth().height((rows * 84).dp), verticalAlignment = Alignment.Top) { p ->
                     Column {
                         Paging.page(tiles, p, per).chunked(cols).forEach { row ->
                             Row(Modifier.fillMaxWidth()) {
@@ -397,8 +397,9 @@ private fun AppMenuItems(
     DropdownMenuItem(text = { Text("App info") }, leadingIcon = { FIcon(FluentIcons.Info, null, size = 16.dp) }, onClick = { close(); actions.appInfo(app) })
 }
 
+@Composable
 fun recentIcon(r: RecentItem): ImageVector = when (r.kind) {
-    RecentKind.NexusApp -> runCatching { windowIcon(WindowKind.valueOf(r.id)) }.getOrDefault(FluentIcons.Window)
+    RecentKind.NexusApp -> WindowKind.entries.firstOrNull { it.name == r.id }?.let { themedWindowIcon(it) } ?: FluentIcons.Window
     RecentKind.File -> when (r.title.substringAfterLast('.', "").lowercase()) {
         "png", "jpg", "jpeg", "gif", "webp", "heic", "bmp" -> FluentIcons.Image
         "mp3", "m4a", "ogg", "flac", "wav", "opus" -> FluentIcons.Music
