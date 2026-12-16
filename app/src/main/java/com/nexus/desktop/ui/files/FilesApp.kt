@@ -1,5 +1,6 @@
 package com.nexus.desktop.ui.files
 
+import com.nexus.desktop.ui.NxDropdownMenu
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -184,7 +185,7 @@ private fun CommandBar(s: FilesUiState, vm: FileManagerViewModel, narrow: Boolea
         var newMenu by remember { mutableStateOf(false) }
         Box {
             CommandButton(FluentIcons.Add, "New", { newMenu = true }, enabled = inFolder)
-            DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
+            NxDropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
                 DropdownMenuItem(text = { Text("Folder") }, leadingIcon = { FIcon(FluentIcons.Folder, null, size = 16.dp) }, onClick = { newMenu = false; vm.requestNewFolder() })
                 DropdownMenuItem(text = { Text("Text document") }, leadingIcon = { FIcon(FluentIcons.Document, null, size = 16.dp) }, onClick = { newMenu = false; vm.requestNewTextFile() })
             }
@@ -199,7 +200,7 @@ private fun CommandBar(s: FilesUiState, vm: FileManagerViewModel, narrow: Boolea
         var sortMenu by remember { mutableStateOf(false) }
         Box {
             CommandButton(FluentIcons.Sort, if (narrow) null else "Sort", { sortMenu = true }, enabled = inFolder, description = "Sort")
-            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+            NxDropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                 SortKey.entries.forEach { k ->
                     DropdownMenuItem(text = { Text(k.label) }, leadingIcon = { if (s.sort.key == k) FIcon(FluentIcons.Checkmark, null, size = 14.dp) else Spacer(Modifier.size(14.dp)) },
                         onClick = { sortMenu = false; if (s.sort.key != k) vm.setSort(k) })
@@ -212,7 +213,7 @@ private fun CommandBar(s: FilesUiState, vm: FileManagerViewModel, narrow: Boolea
         var viewMenu by remember { mutableStateOf(false) }
         Box {
             CommandButton(if (s.view == ViewMode.Grid) FluentIcons.Grid else FluentIcons.List, if (narrow) null else "View", { viewMenu = true }, description = "View")
-            DropdownMenu(expanded = viewMenu, onDismissRequest = { viewMenu = false }) {
+            NxDropdownMenu(expanded = viewMenu, onDismissRequest = { viewMenu = false }) {
                 ViewMode.entries.forEach { m ->
                     DropdownMenuItem(text = { Text(m.label) }, leadingIcon = { FIcon(if (m == ViewMode.Grid) FluentIcons.Grid else FluentIcons.List, null, size = 16.dp) },
                         trailingIcon = { if (s.view == m) FIcon(FluentIcons.Checkmark, null, size = 14.dp) }, onClick = { viewMenu = false; vm.setView(m) })
@@ -224,7 +225,7 @@ private fun CommandBar(s: FilesUiState, vm: FileManagerViewModel, narrow: Boolea
         var more by remember { mutableStateOf(false) }
         Box {
             CommandButton(FluentIcons.More, null, { more = true }, description = "More")
-            DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+            NxDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                 DropdownMenuItem(text = { Text("Select all") }, enabled = inFolder, onClick = { more = false; vm.selectAll() })
                 DropdownMenuItem(text = { Text("Select none") }, enabled = sel.isNotEmpty(), onClick = { more = false; vm.clearSelection() })
                 DropdownMenuItem(text = { Text("Open") }, enabled = sel.size == 1, onClick = { more = false; vm.openSelection() })
@@ -316,7 +317,7 @@ private fun Sidebar(s: FilesUiState, vm: FileManagerViewModel, onAddFolder: () -
                 Box(Modifier.onSecondaryClick { menu = true }) {
                     NavItem(FluentIcons.FolderOpen, root.label, s.sourceKey == "saf:" + root.treeUri && s.activeKnown == null, null, onClick = { vm.openRoot(root) }, onLongPress = { menu = true })
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                NxDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Open") }, onClick = { menu = false; vm.openRoot(root) })
                     DropdownMenuItem(text = { Text("Remove access") }, onClick = { menu = false; vm.removeRoot(root) })
                 }
@@ -477,7 +478,7 @@ private fun Modifier.fileClicks(node: FileNode, s: FilesUiState, vm: FileManager
 
 @Composable
 private fun FileMenu(node: FileNode, selected: Boolean, vm: FileManagerViewModel, expanded: Boolean, onDismiss: () -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    NxDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(text = { Text("Open") }, leadingIcon = { FIcon(FluentIcons.Open, null, size = 16.dp) }, onClick = { onDismiss(); if (node.isDir) vm.openDir(node) else vm.open(node) })
         DropdownMenuItem(text = { Text(if (selected) "Deselect" else "Select") }, leadingIcon = { FIcon(FluentIcons.Checkmark, null, size = 16.dp) }, onClick = { onDismiss(); vm.toggleSelect(node) })
         HorizontalDivider(color = Nx.divider)

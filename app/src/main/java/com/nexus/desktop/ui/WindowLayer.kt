@@ -265,12 +265,7 @@ private fun MaximizeButton(win: NexusWindow, maximized: Boolean, area: Area, cb:
             } else drawRoundRect(c, Offset(x, y), Size(s, s), r, style = Stroke(1.dp.toPx()))
         }
         if (chooser) {
-            Popup(
-                alignment = Alignment.TopEnd,
-                offset = IntOffset(0, with(LocalDensity.current) { TITLE_BAR_DP.dp.roundToPx() }),
-                onDismissRequest = { chooser = false },
-                properties = PopupProperties(focusable = true),
-            ) {
+            NxDropdownMenu(expanded = true, onDismissRequest = { chooser = false }, alignEnd = true, card = false) {
                 SnapChooser(SnapLayouts.layoutsFor(area)) { z -> chooser = false; cb.snap(current().id, z) }
             }
         }

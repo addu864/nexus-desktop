@@ -80,7 +80,7 @@ fun DesktopGrid(
     ) {
         menuAt?.let { at ->
             Box(Modifier.offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }) {
-                DropdownMenu(expanded = true, onDismissRequest = { menuAt = null }) {
+                NxDropdownMenu(expanded = true, onDismissRequest = { menuAt = null }) {
                     desktopMenu.forEach { e ->
                         DropdownMenuItem(
                             text = { Text(e.label) },
@@ -177,7 +177,7 @@ private fun DesktopShortcut(
             }
     ) {
         DesktopIconContent(item.app, Modifier.fillMaxSize())
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        NxDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(text = { Text("Open") }, onClick = { menuOpen = false; actions.launch(item.app) })
             actions.openInWindow?.let { open -> DropdownMenuItem(text = { Text("Open in window") }, onClick = { menuOpen = false; open(item.app) }) }
             DropdownMenuItem(text = { Text("Remove from desktop") }, onClick = { menuOpen = false; actions.removeFromDesktop(item.app) })

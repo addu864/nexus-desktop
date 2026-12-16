@@ -217,7 +217,7 @@ private fun PowerButton(cb: StartCallbacks) {
     var open by remember { mutableStateOf(false) }
     Box {
         SubtleButton({ open = true }, contentPadding = PaddingValues(10.dp)) { FIcon(FluentIcons.Power, "Power", size = 18.dp) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        NxDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Restart Nexus") }, leadingIcon = { FIcon(FluentIcons.Refresh, null, size = 16.dp) }, onClick = { open = false; cb.restartNexus() })
             DropdownMenuItem(text = { Text("Exit to home app chooser") }, leadingIcon = { FIcon(FluentIcons.ArrowExit, null, size = 16.dp) }, onClick = { open = false; cb.chooseHomeApp() })
             DropdownMenuItem(text = { Text("System power & battery settings") }, leadingIcon = { FIcon(FluentIcons.Power, null, size = 16.dp) }, onClick = { open = false; cb.powerSettings() })
@@ -354,7 +354,7 @@ private fun PinnedTile(label: String, icon: @Composable () -> Unit, onClick: () 
             Spacer(Modifier.height(8.dp))
             Text(label, color = Nx.text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
-        if (menu != null) DropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
+        if (menu != null) NxDropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
     }
 }
 
@@ -420,7 +420,7 @@ private fun RecentRow(r: RecentItem, byComponent: Map<String, AppEntry>, now: Lo
                 Text(time, color = Nx.textSecondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        NxDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Open") }, onClick = { open = false; cb.openRecent(r) })
             DropdownMenuItem(text = { Text("Remove from list") }, leadingIcon = { FIcon(FluentIcons.Dismiss, null, size = 16.dp) }, onClick = { open = false; cb.removeRecent(r) })
         }
@@ -493,7 +493,7 @@ private fun AppRow(app: AppEntry, highlighted: Boolean, actions: AppActions, fav
             }
             if (isFavourite) FIcon(FluentIcons.Star, "Pinned to Start", size = 12.dp, tint = Nx.textTertiary)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        NxDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             AppMenuItems(app, actions, favouriteActions, isPinned, isFavourite, close = { open = false })
         }
     }

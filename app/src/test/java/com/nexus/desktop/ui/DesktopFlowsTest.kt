@@ -10,6 +10,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nexus.desktop.MainActivity
 import org.junit.Rule
@@ -70,5 +74,15 @@ class DesktopFlowsTest {
         rule.onNodeWithContentDescription("Quick settings", substring = true).performClick()
         rule.onNodeWithText("Quick settings").assertExists()
         rule.onNodeWithText("All settings").assertExists()
+    }
+
+    @Test fun desktopMenuOpensInWindowAndCloses() {
+        rule.onRoot().performTouchInput { longClick(Offset(300f, 300f)) }
+        rule.waitForIdle()
+        rule.onNodeWithText("Refresh").assertExists()
+        rule.onNodeWithText("Sort by name").assertExists()
+        rule.onNodeWithText("Refresh").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Refresh").assertDoesNotExist()
     }
 }

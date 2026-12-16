@@ -239,7 +239,8 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
     val flyoutPad = if (atTop) Modifier.statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = TaskbarHeight + 8.dp)
         else Modifier.navigationBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = TaskbarHeight + 8.dp)
 
-    CompositionLocalProvider(LocalBackdrop provides backdrop) {
+    val menuHost = remember { MenuHost() }
+    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalMenuHost provides menuHost) {
     Box(Modifier.fillMaxSize().onSizeChanged { backdrop.rootSize = it }) {
         WallpaperLayer(wallpaper)
         Column(Modifier.fillMaxSize()) {
@@ -375,6 +376,7 @@ fun NexusDesktopApp(vm: DesktopViewModel, ws: WorkspaceViewModel) {
                 onDismiss = vm::closeWallpaperPicker,
             )
         }
+        MenuHostLayer(menuHost)
     }
 }
 }

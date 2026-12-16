@@ -198,7 +198,7 @@ private fun TaskbarAppButton(item: TaskbarAppItem, actions: AppActions) {
             TaskbarRules.appPill(com.nexus.desktop.domain.TaskbarApp(app.component, item.pinned, item.activity)),
             { actions.launch(app) },
         ) { Image(app.icon, contentDescription = null, modifier = Modifier.size(26.dp)) }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        NxDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             MenuHeader(app.label, item.activity?.source?.label ?: if (item.pinned) "Pinned" else "")
             DropdownMenuItem(text = { Text("Open") }, leadingIcon = { FIcon(FluentIcons.Open, null, size = 16.dp) }, onClick = { menuOpen = false; actions.launch(app) })
             actions.openInWindow?.let { openW -> DropdownMenuItem(text = { Text("Open in window") }, leadingIcon = { FIcon(FluentIcons.Window, null, size = 16.dp) }, onClick = { menuOpen = false; openW(app) }) }
@@ -230,7 +230,7 @@ private fun TaskbarWindowButton(w: NexusWindow, focusedId: Int?, a: TaskbarWindo
         TaskbarButton(w.title + " window" + if (minimized) ", minimized" else "", false, TaskbarRules.windowPill(w, focusedId), { a.click(w.id) }) {
             FIcon(windowIcon(w.kind), null, size = 20.dp, tint = Nx.accent)
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+        NxDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             MenuHeader(w.title, "Nexus window")
             if (minimized) DropdownMenuItem(text = { Text("Restore") }, onClick = { menuOpen = false; a.click(w.id) })
             else DropdownMenuItem(text = { Text("Minimize") }, leadingIcon = { FIcon(FluentIcons.Minimize, null, size = 16.dp) }, onClick = { menuOpen = false; a.minimize(w.id) })
